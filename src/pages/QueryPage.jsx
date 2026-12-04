@@ -902,7 +902,9 @@ export default function QueryPage() {
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">Mac 規格估算</p>
                         <h3 className="text-[18px] font-semibold text-[#1d1d1f] mt-1">基準規格：{macConfig.baseMarketLabel}</h3>
-                        <p className="text-[12px] text-[#6e6e73] mt-1">{selectedProduct.referenceStatus === 'new_product_estimate' ? '已核對基準規格；高配組合尚未提供估價。' : '高配為規格加值估算，不假裝每個組合都有足夠成交樣本。'}</p>
+                        {selectedProduct.referenceStatus === 'new_product_estimate' && (
+                          <p className="text-[12px] text-[#6e6e73] mt-1">已核對基準規格；高配組合尚未提供估價。</p>
+                        )}
                       </div>
                       <span className="shrink-0 px-3 py-1 rounded-full bg-[#fff7e6] text-[#b36b00] text-[11px] font-semibold border border-[#ffe0a3]">估算</span>
                     </div>
@@ -1014,9 +1016,6 @@ export default function QueryPage() {
                     }
                     {!avgLoading && lowLiquidityIphone && (
                       <p className="text-[10px] text-[#6e6e73] mt-1">不再用精準均價，外觀與電池影響較大</p>
-                    )}
-                    {!avgLoading && macEstimate && (
-                      <p className="text-[10px] text-[#6e6e73] mt-1">規格差額為模型估算，非該組合實際成交價</p>
                     )}
                     {selectedProduct.specLabel && <p className="text-[10px] text-[#6e6e73] mt-1">{selectedProduct.specLabel}</p>}
                     {isLiveMarketPrice && liveAvg.reportCount > 0 && (
