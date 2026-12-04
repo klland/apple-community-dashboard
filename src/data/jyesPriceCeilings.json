@@ -1,76 +1,95 @@
 {
   "meta": {
     "source": "JYES 傑昇通信",
-    "scrapedAt": "2026-11-01T16:30:00+08:00",
-    "priceField": "空機破盤價",
-    "rule": "Only dated, explicitly specified cash listings are eligible; no price may raise second-hand references.",
-    "categoryUrls": [
-      "https://www.jyes.com.tw/product.php?act=search&keywords=iPhone+18",
-      "https://www.jyes.com.tw/product.php?act=search&keywords=airpods",
-      "https://www.jyes.com.tw/product.php?act=list&cid=105",
-      "https://www.jyes.com.tw/product.php?act=list&cid=103",
-      "https://www.jyes.com.tw/product.php?act=search&keywords=APPLE"
-    ]
+    "scrapedAt": "2026-12-04T00:00:00+08:00",
+    "priceField": "門市破盤價",
+    "rule": "Dated individual product pages explicitly marked as in-stock store pricing. Each quote expires by its own posted date."
   },
   "ceilings": {
-    "iphone-18-pro-max": { "256G": 48690, "512G": 55890, "1T": 70890, "2T": 89890 },
-    "iphone-18-pro": { "256G": 42990, "512G": 49890, "1T": 65390, "2T": 84890 },
-    "iphone-17e": { "256G": 23890 },
-    "iphone-17-pro-max": { "256G": 39990, "512G": 46990, "1T": 53990 },
-    "iphone-17-pro": { "256G": 35990, "512G": 45890 },
-    "iphone-17": { "256G": 29990, "512G": 36990 },
-    "ipad-pro-m5-11": { "256G": 35790, "512G": 42290, "1T": 55990, "2T": 69390 },
-    "ipad-pro-m5-13": { "256G": 45790, "512G": 53790, "1T": 66490, "2T": 78990 },
-    "ipad-air-m4-11": { "128G": 21990, "256G": 25890, "512G": 31790, "1T": 40290 },
-    "ipad-air-m4-13": { "128G": 28790, "256G": 31890, "512G": 38490, "1T": 46390 },
-    "apple-watch-s12": { "42mm": 12990, "46mm": 14490 },
-    "apple-watch-s11": { "42mm": 11490, "46mm": 12490 },
-    "apple-watch-ultra-4": { "鈦金屬": 27900 },
-    "apple-watch-se-3": { "40mm": 7190, "44mm": 8190 },
-    "airpods-5": { "USB-C 充電盒": 4290, "無線充電盒": 4990 },
-    "airpods-pro-3": { "標準版": 6090 },
-    "airpods-4": { "標準版": 3390 },
-    "airpods-4-anc": { "標準版": 3990 }
+    "iphone-duo": {
+      "256G": 71890,
+      "512G": 78390,
+      "1T": 93890,
+      "2T": 114890
+    },
+    "iphone-18-pro": {
+      "256G": 41890,
+      "512G": 48990,
+      "1T": 63890,
+      "2T": 84890
+    },
+    "iphone-18-pro-max": {
+      "256G": 46990,
+      "512G": 53990,
+      "1T": 68390
+    },
+    "iphone-17e": {
+      "256G": 23890
+    },
+    "iphone-17-pro-max": {
+      "256G": 39990,
+      "512G": 47490
+    },
+    "airpods-pro-3": {
+      "標準版": 6090
+    }
   },
-  "specifications": {
-    "ipad-pro-m5-11": {
-      "256G": { "chip": "M5", "memoryGB": 12, "storageGB": 256, "connectivity": "Wi-Fi" },
-      "512G": { "chip": "M5", "memoryGB": 12, "storageGB": 512, "connectivity": "Wi-Fi" },
-      "1T": { "chip": "M5", "memoryGB": 16, "storageGB": 1024, "connectivity": "Wi-Fi" },
-      "2T": { "chip": "M5", "memoryGB": 16, "storageGB": 2048, "connectivity": "Wi-Fi" }
+  "quoteDates": {
+    "iphone-duo": {
+      "256G": "2026-12-01T00:00:00+08:00",
+      "512G": "2026-12-04T00:00:00+08:00",
+      "1T": "2026-11-29T00:00:00+08:00",
+      "2T": "2026-11-29T00:00:00+08:00"
     },
-    "ipad-pro-m5-13": {
-      "256G": { "chip": "M5", "memoryGB": 12, "storageGB": 256, "connectivity": "Wi-Fi" },
-      "512G": { "chip": "M5", "memoryGB": 12, "storageGB": 512, "connectivity": "Wi-Fi" },
-      "1T": { "chip": "M5", "memoryGB": 16, "storageGB": 1024, "connectivity": "Wi-Fi" },
-      "2T": { "chip": "M5", "memoryGB": 16, "storageGB": 2048, "connectivity": "Wi-Fi" }
+    "iphone-18-pro": {
+      "256G": "2026-12-04T00:00:00+08:00",
+      "512G": "2026-12-04T00:00:00+08:00",
+      "1T": "2026-12-03T00:00:00+08:00",
+      "2T": "2026-11-22T00:00:00+08:00"
     },
-    "ipad-air-m4-11": {
-      "128G": { "chip": "M4", "memoryGB": 12, "storageGB": 128, "connectivity": "Wi-Fi" },
-      "256G": { "chip": "M4", "memoryGB": 12, "storageGB": 256, "connectivity": "Wi-Fi" },
-      "512G": { "chip": "M4", "memoryGB": 12, "storageGB": 512, "connectivity": "Wi-Fi" },
-      "1T": { "chip": "M4", "memoryGB": 12, "storageGB": 1024, "connectivity": "Wi-Fi" }
+    "iphone-18-pro-max": {
+      "256G": "2026-12-03T00:00:00+08:00",
+      "512G": "2026-12-03T00:00:00+08:00",
+      "1T": "2026-12-03T00:00:00+08:00"
     },
-    "ipad-air-m4-13": {
-      "128G": { "chip": "M4", "memoryGB": 12, "storageGB": 128, "connectivity": "Wi-Fi" },
-      "256G": { "chip": "M4", "memoryGB": 12, "storageGB": 256, "connectivity": "Wi-Fi" },
-      "512G": { "chip": "M4", "memoryGB": 12, "storageGB": 512, "connectivity": "Wi-Fi" },
-      "1T": { "chip": "M4", "memoryGB": 12, "storageGB": 1024, "connectivity": "Wi-Fi" }
+    "iphone-17e": {
+      "256G": "2026-12-03T00:00:00+08:00"
     },
-    "apple-watch-s12": {
-      "42mm": { "size": "42mm", "case": "aluminum", "connectivity": "GPS" },
-      "46mm": { "size": "46mm", "case": "aluminum", "connectivity": "GPS" }
+    "iphone-17-pro-max": {
+      "256G": "2026-12-04T00:00:00+08:00",
+      "512G": "2026-12-02T00:00:00+08:00"
     },
-    "apple-watch-s11": {
-      "42mm": { "size": "42mm", "case": "aluminum", "connectivity": "GPS" },
-      "46mm": { "size": "46mm", "case": "aluminum", "connectivity": "GPS" }
+    "airpods-pro-3": {
+      "標準版": "2026-12-04T00:00:00+08:00"
+    }
+  },
+  "productUrls": {
+    "iphone-duo": {
+      "256G": "https://www.jyes.com.tw/product/Apple-iPhone-Duo-256G",
+      "512G": "https://www.jyes.com.tw/product/Apple-iPhone-Duo-512G",
+      "1T": "https://www.jyes.com.tw/product/Apple-iPhone-Duo-1T",
+      "2T": "https://www.jyes.com.tw/product/Apple-iPhone-Duo-2T"
     },
-    "apple-watch-ultra-4": {
-      "鈦金屬": { "size": "49mm", "case": "titanium", "connectivity": "GPS+Cellular" }
+    "iphone-18-pro": {
+      "256G": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-256G",
+      "512G": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-512G",
+      "1T": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-1TB",
+      "2T": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-2TB"
     },
-    "apple-watch-se-3": {
-      "40mm": { "size": "40mm", "case": "aluminum", "connectivity": "GPS" },
-      "44mm": { "size": "44mm", "case": "aluminum", "connectivity": "GPS" }
+    "iphone-18-pro-max": {
+      "256G": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-Max-256G",
+      "512G": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-Max-512G",
+      "1T": "https://www.jyes.com.tw/product/Apple-iPhone-18-Pro-Max-1TB"
+    },
+    "iphone-17e": {
+      "256G": "https://www.jyes.com.tw/product/Apple-iPhone-17e-256G"
+    },
+    "iphone-17-pro-max": {
+      "256G": "https://www.jyes.com.tw/product/Apple-iPhone-17-Pro-Max-256G",
+      "512G": "https://www.jyes.com.tw/product/Apple-iPhone-17-Pro-Max-512G"
+    },
+    "airpods-pro-3": {
+      "標準版": "https://www.jyes.com.tw/product/Apple-AirPods-Pro-3"
     }
   }
 }

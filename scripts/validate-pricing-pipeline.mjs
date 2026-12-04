@@ -119,6 +119,13 @@ for (const [id, prices] of Object.entries(novemberReleases)) {
 }
 assert(november.get('imac-m6-12c').marketAvg['16G/256G'] > november.get('imac-m6-10c').marketAvg['16G/256G'])
 const december = evaluate('2026-12-04T12:00:00+08:00')
+const decemberPrices = new Map(december.map(product => [product.id, product.newProductPriceCeiling]))
+assert.equal(decemberPrices.get('iphone-18-pro')['256G'], 39700, 'use lowest eligible retailer')
+assert.equal(decemberPrices.get('mac-mini-m6')['16G/256G'], 27200, 'match exact Mac configuration')
+assert.equal(decemberPrices.get('apple-watch-s12')['42mm'], 12700, 'match GPS aluminum watch')
+const onDec7 = evaluate('2026-12-07T12:00:00+08:00').find(product => product.id === 'iphone-18-pro')
+assert.equal(onDec7.newProductPriceCeiling['2T'], undefined, 'expire an individual old quote')
+assert.equal(onDec7.newProductPriceCeiling['256G'], 39700, 'keep a newer quote from the same source')
 assert.equal(december.find(product => product.id === 'apple-tv-4k-4').marketAvg['標準版'], 8700)
 assert.equal(december.find(product => product.id === 'homepod-mini-2').marketAvg['標準版'], 4200)
 const duo = december.find(product => product.id === 'iphone-duo')

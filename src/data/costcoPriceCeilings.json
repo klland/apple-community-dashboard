@@ -9,8 +9,28 @@
     ]
   },
   "ceilings": {
-    "airpods-5": { "USB-C 充電盒": 4249, "無線充電盒": 4899 },
-    "airpods-pro-3": { "標準版": 6699 }
+    "airpods-5": {
+      "USB-C 充電盒": 4249,
+      "無線充電盒": 4899
+    },
+    "airpods-pro-3": {
+      "標準版": 6699
+    },
+    "iphone-18-pro": {
+      "256G": 43449
+    },
+    "iphone-18-pro-max": {
+      "512G": 54999
+    },
+    "apple-watch-s12": {
+      "42mm": 13399
+    },
+    "macbook-air-m5-13": {
+      "16G/512G": 41099
+    },
+    "mac-mini-m6": {
+      "16G/256G": 28699
+    }
   },
   "productUrls": {
     "airpods-5": {
@@ -19,6 +39,72 @@
     },
     "airpods-pro-3": {
       "標準版": "https://www.costco.com.tw/Digital-Mobile/Wearables-Audio/Headphones-Audio-Devices/Apple-AirPods-Pro-3/p/158000"
+    },
+    "iphone-18-pro": {
+      "256G": "https://www.costco.com.tw/Digital-Mobile/Mobile-Tablets/iPhone-Mobile-Phones/Apple-iPhone-18-Pro-256GB-Glacier/p/169051"
+    },
+    "iphone-18-pro-max": {
+      "512G": "https://www.costco.com.tw/Digital-Mobile/Mobile-Tablets/iPhone-Mobile-Phones/Apple-iPhone-18-Pro-Max-512GB/p/169068-B"
+    },
+    "apple-watch-s12": {
+      "42mm": "https://www.costco.com.tw/Digital-Mobile/Wearables-Audio/Smart-Devices-Accessories/Apple-Watch-Series-12-GPS-42-mm-Dark-Bronze-Aluminium-Case-with-Olive-Sport-Band-SM/p/169007"
+    },
+    "macbook-air-m5-13": {
+      "16G/512G": "https://www.costco.com.tw/Digital-Mobile/Laptops-Computers/Laptops/Apple-MacBook-Air-13-inch-with-M5-Chip-10-Core-CPU-8-Core-GPU-16GB-512GB-SSD/p/160278-B"
+    },
+    "mac-mini-m6": {
+      "16G/256G": "https://www.costco.com.tw/Digital-Mobile/Laptops-Computers/Desktops-Computers/Apple-Mac-mini-Apple-M6-Chip-with-12Core-CPU-and-12Core-GPU-Dual-16-Core-Neural-Engine-16GB-256GB-SSD/p/163885"
+    }
+  },
+  "specifications": {
+    "apple-watch-s12": {
+      "42mm": {
+        "size": "42mm",
+        "case": "aluminum",
+        "connectivity": "GPS"
+      }
+    },
+    "macbook-air-m5-13": {
+      "16G/512G": {
+        "chip": "M5",
+        "cpuCores": 10,
+        "gpuCores": 8,
+        "memoryGB": 16,
+        "storageGB": 512
+      }
+    },
+    "mac-mini-m6": {
+      "16G/256G": {
+        "chip": "M6",
+        "cpuCores": 12,
+        "gpuCores": 12,
+        "memoryGB": 16,
+        "storageGB": 256
+      }
+    }
+  },
+  "quoteDates": {
+    "airpods-5": {
+      "USB-C 充電盒": "2026-12-04T00:00:00+08:00",
+      "無線充電盒": "2026-12-04T00:00:00+08:00"
+    },
+    "airpods-pro-3": {
+      "標準版": "2026-12-04T00:00:00+08:00"
+    },
+    "iphone-18-pro": {
+      "256G": "2026-12-04T00:00:00+08:00"
+    },
+    "iphone-18-pro-max": {
+      "512G": "2026-12-04T00:00:00+08:00"
+    },
+    "apple-watch-s12": {
+      "42mm": "2026-11-30T00:00:00+08:00"
+    },
+    "macbook-air-m5-13": {
+      "16G/512G": "2026-12-04T00:00:00+08:00"
+    },
+    "mac-mini-m6": {
+      "16G/256G": "2026-12-04T00:00:00+08:00"
     }
   }
 }

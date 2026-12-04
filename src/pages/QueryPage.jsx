@@ -707,7 +707,8 @@ export default function QueryPage() {
   const storageBars = buildStorageBars(selectedProduct).map(row => row.storage === selectedStorage
     ? { ...row, market: displayAvgValue, retail: displayRetail } : row)
   const empiricalRange = isLiveMarketPrice && (!macEstimate || macEstimate.marketAddOn === 0) ? liveAvg.range : null
-  const trialCap = Math.min(displayRetail ?? Infinity, marketCeiling ?? Infinity, macEstimate?.newProductGuardrail ?? Infinity)
+  const selectedSpecCeiling = macEstimate?.rows.length ? null : marketCeiling
+  const trialCap = Math.min(displayRetail ?? Infinity, selectedSpecCeiling ?? Infinity, macEstimate?.newProductGuardrail ?? Infinity)
   const adviceCeiling = Number.isFinite(trialCap) ? trialCap : null
   const rangeCeiling = hasConfirmedPrice ? null : marketCeiling
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {

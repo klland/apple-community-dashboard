@@ -706,6 +706,7 @@ const PRODUCT_CATALOG = [
     id: 'macbook-air-m5-13',
     name: 'MacBook Air 13吋 M5',
     category: 'MacBook',
+    specLabel: '10 核心 CPU / 8 核心 GPU',
     storages: ['16G/512G'],
     colors: ['午夜色', '星光色', '太空灰', '銀色'],
     launchDate: '2026-03-11',
@@ -2125,6 +2126,8 @@ const isFreshNewPriceSource = source => {
 }
 const newProductPriceSources = [mikoPriceCeilings, jyesPriceCeilings, costcoPriceCeilings]
   .filter(isFreshNewPriceSource)
+const isFreshQuote = (source, productId, storage) =>
+  !source.quoteDates || isFreshNewPriceSource({ meta: { scrapedAt: source.quoteDates[productId]?.[storage] } })
 export const NEW_PRICE_SOURCE_STATUS = { freshSourceCount: newProductPriceSources.length }
 const toHundredFloor = price => Math.floor(price / 100) * 100
 // 新品現金價是二手的硬上限，不是二手均價的目標。保留至少 12% 價差，
@@ -2158,7 +2161,8 @@ function hasExactRetailSpecification(product, storage, source) {
     const expectedStorage = Number(match?.[2]) * (match?.[3] === 'T' ? 1024 : 1)
     const cpu = product.specLabel?.match(/(\d+)\s*核心 CPU/i)?.[1]
     const gpu = product.specLabel?.match(/(\d+)\s*核心 GPU/i)?.[1]
-    return Boolean(match && product.specLabel?.includes(spec.chip) &&
+    const expectedChip = product.name.match(/\bM\d+(?: Pro| Max| Ultra)?\b/)?.[0]
+    return Boolean(match && expectedChip && expectedChip === spec.chip &&
       expectedMemory === spec.memoryGB && expectedStorage === spec.storageGB &&
       Number(cpu) === spec.cpuCores && Number(gpu) === spec.gpuCores)
   }
@@ -2171,27 +2175,23 @@ for (const product of APPLE_PRODUCTS) {
   const eligibleSources = newProductPriceSources.filter(source => source.ceilings?.[product.id])
   if (!eligibleSources.length) continue
 
-  product.newProductPriceCeiling = Object.fromEntries(
+  const lowestPrices = Object.fromEntries(
     product.storages.flatMap(storage => {
       const availablePrices = eligibleSources
-        .filter(source => hasExactRetailSpecification(product, storage, source))
+        .filter(source => isFreshQuote(source, product.id, storage) && hasExactRetailSpecification(product, storage, source))
         .map(source => source.ceilings[product.id][storage])
         .filter(Number.isFinite)
       if (!availablePrices.length) return []
-      return [[storage, toSecondHandCeiling(Math.min(...availablePrices))]]
+      return [[storage, Math.min(...availablePrices)]]
     })
   )
+  product.newProductPriceCeiling = Object.fromEntries(
+    Object.entries(lowestPrices).map(([storage, price]) => [storage, toSecondHandCeiling(price)])
+  )
 
-  for (const storage of product.storages) {
-    const ceiling = product.newProductPriceCeiling[storage]
+  for (const [storage, lowestNewPrice] of Object.entries(lowestPrices)) {
     const current = product.marketAvg?.[storage]
-    if (!ceiling || !current) continue
-
-    const lowestNewPrice = Math.min(...eligibleSources
-      .filter(source => hasExactRetailSpecification(product, storage, source))
-      .map(source => source.ceilings[product.id][storage])
-      .filter(Number.isFinite))
-    if (!Number.isFinite(lowestNewPrice)) continue
+    if (!current) continue
     product.marketAvg[storage] = Math.min(current, toSecondHandAverageCeiling(lowestNewPrice))
   }
 }
