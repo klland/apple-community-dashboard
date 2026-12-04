@@ -1536,7 +1536,7 @@ const PRODUCT_CATALOG = [
   },
   {
     id: 'airpods-max-2',
-    name: 'AirPods Max（USB-C）',
+    name: 'AirPods Max（USB-C，2024）',
     category: 'AirPods',
     storages: ['標準版'],
     colors: ['午夜色', '星光色', '藍色', '紫色', '橙色'],
@@ -1544,6 +1544,22 @@ const PRODUCT_CATALOG = [
     launchPrice: { '標準版': 17990 },
     basePrice: { '標準版': 17990 },
     marketAvg: { '標準版': 12000 },
+    tradeInPrice: null,
+  },
+  {
+    // Keep the legacy ID above so existing reports stay with the 2024 model.
+    id: 'airpods-max-h2',
+    name: 'AirPods Max 2',
+    category: 'AirPods',
+    storages: ['標準版'],
+    colors: ['午夜色', '星光色', '藍色', '紫色', '橙色', '銀色 (RED)'],
+    launchDate: '2026-04-24',
+    launchPrice: { '標準版': 17990 },
+    basePrice: { '標準版': 17990 },
+    marketAvg: {},
+    referenceStatus: 'new_product_estimate',
+    sourceUrl: 'https://www.apple.com/tw/shop/buy-airpods/airpods-max-2',
+    specLabel: 'H2 晶片',
     tradeInPrice: null,
   },
 

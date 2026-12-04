@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process'
 const root = new URL('../', import.meta.url)
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'apple-monthly-review-'))
 try {
-  for (const file of ['scripts/monthly-price-update.mjs', 'src/data/mockData.js', 'src/data/marketAdjustments.json']) {
+  for (const file of ['scripts/monthly-price-update.mjs', 'src/data/mockData.js',
+    ...fs.readdirSync(new URL('src/data/', root)).filter(file => file.endsWith('.json')).map(file => `src/data/${file}`)]) {
     const target = path.join(temp, file)
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.copyFileSync(new URL(file, root), target)
@@ -24,6 +25,9 @@ try {
     if (id !== 'iphone-17') assert.deepEqual(proposal.proposed.marketAvg[id], prices, `${id} lost in --only`)
   }
   execFileSync(process.execPath, [path.join(temp, 'scripts/monthly-price-update.mjs'), '--force'])
+  const full = JSON.parse(fs.readFileSync(path.join(folder, fs.readdirSync(folder).find(file => /^\d{4}-\d{2}\.proposal\.json$/.test(file)))))
+  assert.deepEqual(Object.keys(full.proposed.marketAvg['apple-tv-4k-4']), ['標準版'])
+  assert.deepEqual(Object.keys(full.proposed.marketAvg['macbook-pro-14-m6']), ['16G/1T'])
   assert.equal(fs.readFileSync(adjustments, 'utf8'), before, 'full review changed live prices')
   console.log('Monthly review passed: single/full proposals preserve live prices and unrelated models.')
 } finally {

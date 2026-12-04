@@ -150,10 +150,11 @@ function getPriceBand(product, avgValue, ceiling) {
     Mac: { low: 0.84, high: 1.14 },
     其他: { low: 0.82, high: 1.15 },
   }[category] || { low: 0.85, high: 1.12 }
+  const target = capToMarketCeiling(avgValue, ceiling)
   return {
-    low: Math.round(avgValue * multipliers.low / 100) * 100,
-    target: avgValue,
-    high: capToMarketCeiling(Math.round(avgValue * multipliers.high / 100) * 100, ceiling),
+    low: Math.round(target * multipliers.low / 100) * 100,
+    target,
+    high: capToMarketCeiling(Math.round(target * multipliers.high / 100) * 100, ceiling),
     isWatch,
   }
 }
@@ -640,7 +641,7 @@ export default function QueryPage() {
         setAiLoading(false)
         return
       }
-      const ceiling = macEstimate?.newProductGuardrail ?? getMarketCeiling(selectedProduct, selectedStorage)
+      const ceiling = adviceCeiling
       const lowOffer = capToMarketCeiling(Math.round(avg*0.95/100)*100, ceiling)
       const highOffer = capToMarketCeiling(Math.round(avg*1.05/100)*100, ceiling)
       const basis = isLiveMarketPrice
@@ -663,9 +664,9 @@ export default function QueryPage() {
   const avgRaw = selectedProduct && selectedStorage
     ? capToMarketCeiling(liveAvg?.avg != null && !avgLoading
         ? liveAvg.avg
-        : adjustedReference, hasConfirmedPrice ? selectedProduct.newProductPriceCeiling?.[selectedStorage] : marketCeiling)
+        : adjustedReference, hasConfirmedPrice ? null : marketCeiling)
     : null
-  const avgValue = avgRaw != null ? Math.round(avgRaw / 100) * 100 : null
+  const avgValue = avgRaw == null || hasConfirmedPrice ? avgRaw : Math.round(avgRaw / 100) * 100
   const retail = selectedProduct && selectedStorage ? getOfficialPrice(selectedProduct, selectedStorage) : null
   const normalizedMacSpec = macConfig && selectedMacSpec
     ? normalizeMacSpec(macConfig, selectedMacSpec)
@@ -678,7 +679,8 @@ export default function QueryPage() {
         baseRetail: retail,
       })
     : null
-  const displayAvgValue = macEstimate?.estimatedMarket ?? avgValue
+  const displayAvgValue = hasConfirmedPrice && !macEstimate?.marketAddOn
+    ? avgValue : macEstimate?.estimatedMarket ?? avgValue
   const displayRetail = macEstimate?.estimatedRetail ?? retail
   const displayStorageLabel = macEstimate
     ? getMacSpecSummary(macConfig, macEstimate.spec)
@@ -705,12 +707,13 @@ export default function QueryPage() {
   const storageBars = buildStorageBars(selectedProduct).map(row => row.storage === selectedStorage
     ? { ...row, market: displayAvgValue, retail: displayRetail } : row)
   const empiricalRange = isLiveMarketPrice && (!macEstimate || macEstimate.marketAddOn === 0) ? liveAvg.range : null
-  const rangeCeiling = hasConfirmedPrice && empiricalRange
-    ? selectedProduct.newProductPriceCeiling?.[selectedStorage] : marketCeiling
+  const trialCap = Math.min(displayRetail ?? Infinity, marketCeiling ?? Infinity, macEstimate?.newProductGuardrail ?? Infinity)
+  const adviceCeiling = Number.isFinite(trialCap) ? trialCap : null
+  const rangeCeiling = hasConfirmedPrice ? null : marketCeiling
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
     low: capToMarketCeiling(empiricalRange.low, rangeCeiling), target: displayAvgValue,
     high: capToMarketCeiling(empiricalRange.high, rangeCeiling), isWatch: selectedProduct.category === 'Apple Watch', observed: true,
-  } : getPriceBand(selectedProduct, displayAvgValue, macEstimate?.newProductGuardrail ?? marketCeiling)
+  } : getPriceBand(selectedProduct, displayAvgValue, adviceCeiling)
   const categoryProducts = selectedProduct
     ? APPLE_PRODUCTS.filter(p => p.category === selectedProduct.category)
     : []
@@ -741,7 +744,7 @@ export default function QueryPage() {
             二手行情，一查就知
           </h1>
           <p className="text-[19px] text-[#6e6e73] mb-8 font-light">
-            基於社團真實成交資料，買賣不再吃虧
+            查詢 Apple 二手參考行情與已確認成交
           </p>
           <div className="flex gap-3 max-w-[560px] mx-auto mb-5">
             <input
@@ -811,10 +814,10 @@ export default function QueryPage() {
             )}
             {productEntries.map(entry => (
               (() => {
-                const primaryPrice = getEntryPrimaryPrice(entry)
+                const product = entry.type === 'product' ? entry.product : entry.variants[0]
+                const primaryPrice = getPrimaryMarketPrice(product)
                 const priceWidth = Math.max(8, Math.round((primaryPrice / maxCategoryPrice) * 100))
                 const active = isEntrySelected(entry, selectedProduct)
-                const product = entry.type === 'product' ? entry.product : entry.variants[0]
                 const title = entry.type === 'product' ? product.name : entry.name
                 const subtitle = entry.type === 'product'
                   ? isLowLiquidityIphone(product, product.marketAvg[product.storages[0]])
@@ -822,7 +825,7 @@ export default function QueryPage() {
                     : `參考估價 $${product.marketAvg[product.storages[0]]?.toLocaleString()}+`
                   : primaryPrice == null ? `${entry.variants.length} 個型號` : isLowLiquidityIphone(product, primaryPrice)
                     ? `${entry.variants.length} 個型號，低流動性 ${formatMarketValue(product, primaryPrice)}`
-                    : `${entry.variants.length} 個型號，參考估價 $${primaryPrice?.toLocaleString()} 起`
+                    : `${getVariantLabel(product, selectedGroupingOptions)} · 參考行情 $${primaryPrice.toLocaleString()}`
                 return (
               <button key={entry.key} onClick={() => selectProduct(product)}
                 className={`w-full text-left px-4 py-3.5 rounded-2xl text-sm transition-all duration-200 ${
@@ -1180,18 +1183,15 @@ export default function QueryPage() {
                 {/* AI 分析 */}
                 <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">AI 行情分析</p>
+                    <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">議價建議</p>
                     <button onClick={fetchAiAnalysis} disabled={aiLoading}
                       className="text-[13px] px-4 py-1.5 bg-[#0071e3] text-white rounded-full hover:bg-[#0077ed] disabled:opacity-50 transition font-medium">
-                      {aiLoading ? '分析中…' : aiAnalysis ? '重新分析' : '取得 AI 建議'}
+                      {aiLoading ? '計算中…' : aiAnalysis ? '重新計算' : '試算'}
                     </button>
                   </div>
                   {aiError && <p className="text-[13px] text-[#ff3b30]">{aiError}</p>}
                   {aiAnalysis && (
                     <p className="text-[14px] text-[#1d1d1f] leading-relaxed">{aiAnalysis}</p>
-                  )}
-                  {!aiAnalysis && !aiError && !aiLoading && (
-                    <p className="text-[13px] text-[#6e6e73]">點擊右側按鈕取得 AI 買賣建議</p>
                   )}
                 </div>
 

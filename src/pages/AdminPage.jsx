@@ -621,7 +621,7 @@ export default function AdminPage() {
           <div>
             <p className="text-xs font-medium text-[#6e6e73]">Apple 二手行情資料營運</p>
             <h1 className="mt-1 text-2xl font-semibold tracking-normal text-[#1d1d1f]">管理員後台</h1>
-            <p className="mt-1 text-xs text-[#86868b]">最新成交建立時間：{stats.latest ? formatDateTime(stats.latest) : '尚無資料'}</p>
+            <p className="mt-1 text-xs text-[#86868b]">最新資料建立時間：{stats.latest ? formatDateTime(stats.latest) : '尚無資料'}</p>
             <p className="mt-1 text-xs text-[#86868b]">成交資料成功讀取：{lastFetchedAt ? formatDateTime(lastFetchedAt) : '尚未完成'}</p>
             {dataError && <p role="alert" className="mt-1 text-xs text-red-600">{dataError}</p>}
           </div>

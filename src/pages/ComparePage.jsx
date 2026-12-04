@@ -70,11 +70,11 @@ export default function ComparePage() {
   const depB = getDepreciation(slots[1], storages[1])
 
   const comparisonRows = [
-    { label: '社團均價', getValue: (p, s) => p?.marketAvg[s] ? `$${p.marketAvg[s].toLocaleString()}` : '—', better: 'lower' },
+    { label: '參考行情', getValue: (p, s) => p?.marketAvg[s] ? `$${p.marketAvg[s].toLocaleString()}` : '—', better: 'lower' },
     { label: '官方參考價', getValue: (p, s) => { const v = getOfficialPrice(p, s); return v ? `$${v.toLocaleString()}` : '—' }, better: 'none' },
     { label: '上市價', getValue: (p, s) => { const v = getLaunchPrice(p, s); return v ? `$${v.toLocaleString()}` : '—' }, better: 'none' },
     { label: '折舊金額（越大越省）', getValue: (_, __, dep) => dep ? `-$${dep.drop.toLocaleString()}` : '—', better: 'higher', useDep: true },
-    { label: '折舊幅度（越大越省）', getValue: (_, __, dep) => dep ? `${dep.pct}%` : '—', better: 'higher', useDep: true },
+    { label: '參考跌幅', getValue: (_, __, dep) => dep ? `${dep.pct}%` : '—', better: 'higher', useDep: true, metric: 'pct' },
     { label: '上市日期', getValue: (p) => p?.launchDate || '—', better: 'none' },
     { label: '上市月數', getValue: (_, __, dep) => dep ? `${dep.monthsOld} 個月` : '—', better: 'none', useDep: true },
     { label: '可選容量', getValue: (p) => p?.storages.join(' / ') || '—', better: 'none' },
@@ -90,7 +90,7 @@ export default function ComparePage() {
       if (!p || !s) return null
       if (row.useDep) {
         if (!dep) return null
-        return row.label === '折舊幅度' ? dep.pct : dep.drop
+        return dep[row.metric ?? 'drop']
       }
       return p.marketAvg[s]
     }
@@ -184,7 +184,7 @@ export default function ComparePage() {
                       <button key={p.id} onClick={() => selectProduct(idx, p)}
                         className="w-full text-left px-3.5 py-2.5 rounded-xl text-[14px] hover:bg-[#f5f5f7] text-[#1d1d1f] transition-all">
                         {p.name}
-                        <span className="text-[12px] text-[#6e6e73] ml-2">參考均價 ${p.marketAvg[p.storages[0]]?.toLocaleString()}+</span>
+                        <span className="text-[12px] text-[#6e6e73] ml-2">參考行情 ${p.marketAvg[p.storages[0]]?.toLocaleString()}+</span>
                       </button>
                     ))}
                   </div>

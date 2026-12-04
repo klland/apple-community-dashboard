@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import vm from 'node:vm'
 
 const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const mockDataPath = path.join(rootDir, 'src', 'data', 'mockData.js')
@@ -38,34 +39,13 @@ function hashCode(input) {
   return Math.abs(h)
 }
 
-function parseKvObject(objectLiteralText) {
-  const out = {}
-  const pairRe = /'([^']+)':\s*(\d+)/g
-  let pair = pairRe.exec(objectLiteralText)
-  while (pair) {
-    out[pair[1]] = Number(pair[2])
-    pair = pairRe.exec(objectLiteralText)
-  }
-  return out
-}
-
-function parseProductsFromMockData(content) {
-  const products = []
-  const blockRe =
-    /{\s*id:\s*'([^']+)'[\s\S]*?category:\s*'([^']+)'[\s\S]*?launchDate:\s*'([^']+)'[\s\S]*?launchPrice:\s*{([\s\S]*?)}\s*,[\s\S]*?marketAvg:\s*{([\s\S]*?)}\s*,[\s\S]*?}/g
-  let match = blockRe.exec(content)
-  while (match) {
-    products.push({
-      id: match[1],
-      category: match[2],
-      launchDate: match[3],
-      launchPrice: parseKvObject(match[4]),
-      marketAvg: parseKvObject(match[5]),
-      storages: Object.keys(parseKvObject(match[5])),
-    })
-    match = blockRe.exec(content)
-  }
-  return products
+function loadProductCatalog() {
+  const directory = path.dirname(mockDataPath)
+  const source = fs.readFileSync(mockDataPath, 'utf8')
+    .replace(/^import (\w+) from ['"](\.\/[\w-]+\.json)['"]\s*;?$/gm,
+      (_, name, file) => `const ${name} = ${JSON.stringify(JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')))};`)
+    .replace(/^export /gm, '')
+  return vm.runInNewContext(`${source}\nAPPLE_PRODUCTS`, {}, { filename: mockDataPath })
 }
 
 function productLine(id, category) {
@@ -190,8 +170,7 @@ function realSignalWeight(signal) {
 }
 
 function main() {
-  const mockDataContent = fs.readFileSync(mockDataPath, 'utf8')
-  const allProducts = parseProductsFromMockData(mockDataContent)
+  const allProducts = loadProductCatalog()
   const nowCtx = buildTodayContext()
   const activeProducts = allProducts.filter(product => isWithinProductWindow(product, nowCtx.now))
   const products = onlyProduct
@@ -222,7 +201,11 @@ function main() {
     const previous = previousGeneration(p, activeProducts)
     const replaced = hasNewerGeneration(p, activeProducts)
 
-    for (const [storage, baseMarket] of Object.entries(p.marketAvg)) {
+    for (const storage of p.storages) {
+      const baseMarket = p.marketAvg[storage]
+      if (!Number.isFinite(baseMarket) || baseMarket <= 0) {
+        throw new Error(`Invalid catalog reference: ${p.id}/${storage}`)
+      }
       const oldValue = existingOverrides[p.id]?.[storage] ?? baseMarket
       const launchPrice = p.launchPrice[storage] ?? oldValue
       const storageSeed = hashCode(`${p.id}:${storage}:${nowCtx.monthKey}`)
@@ -251,6 +234,8 @@ function main() {
         const w = realSignalWeight(signal)
         candidate = roundToHundred(candidate * (1 - w) + Number(signal.median) * w)
       }
+      candidate = Math.min(candidate, p.newProductPriceCeiling?.[storage] ?? Infinity,
+        p.referencePriceCeiling?.[storage] ?? Infinity)
 
       const delta = candidate - oldValue
       if (!nextOverrides[p.id]) nextOverrides[p.id] = {}
@@ -269,6 +254,7 @@ function main() {
 
   const output = {
     meta: {
+      ...existingAdjustments.meta,
       lastUpdated: nowCtx.isoDate,
       month: nowCtx.monthKey,
       totalProducts: products.length,
