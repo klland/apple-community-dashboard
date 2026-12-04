@@ -9,6 +9,12 @@ const code = source.replace(/^import (\w+) from ['"](.+?)['"]\s*;?$/gm,
   .replace(/\bexport /g, '')
 const overrides = JSON.parse(fs.readFileSync(new URL('marketAdjustments.json', data))).marketAvg
 
+const estimateIphone = vm.runInNewContext(code + ';estimateIphoneDepreciation;', {})
+assert.equal(estimateIphone({ name: 'iPhone 17' }, 50000, 12), 42000)
+assert.equal(estimateIphone({ name: 'iPhone 17 Pro' }, 50000, 12), 39000)
+assert.equal(estimateIphone({ name: 'iPhone 17 Pro Max' }, 50000, 12), 37000)
+assert.equal(estimateIphone({ name: 'iPhone 17' }, 50000, 24), 37600)
+
 function evaluate(at) {
   class TestDate extends Date {
     constructor(...args) { super(...(args.length ? args : [at])) }

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { APPLE_PRODUCTS, CATEGORIES, NEW_PRICE_SOURCE_STATUS } from '../data/mockData'
+import { APPLE_PRODUCTS, CATEGORIES, NEW_PRICE_SOURCE_STATUS, estimateIphoneDepreciation } from '../data/mockData'
 import {
   estimateMacSpec,
   getDefaultMacSpec,
@@ -73,6 +73,12 @@ function getMonthsOld(product) {
 function buildDepreciationTrend(product, storage, currentValue, options = {}) {
   if (!product || !storage) return []
   const launch = options.launchPrice ?? getLaunchPrice(product, storage)
+  if (product.category === 'iPhone' && launch) {
+    return Array.from({ length: 7 }, (_, year) => ({
+      label: year === 0 ? '上市' : `第 ${year} 年`,
+      price: year === 0 ? launch : estimateIphoneDepreciation(product, launch, year * 12),
+    }))
+  }
   const current = currentValue ?? product.marketAvg[storage]
   if (!launch || !current) return []
 
@@ -451,8 +457,14 @@ function buildProductEntries(products, options = {}) {
 }
 
 function getEntryPrimaryPrice(entry) {
-  if (entry.type === 'product') return getPrimaryMarketPrice(entry.product)
-  const prices = entry.variants.map(getPrimaryMarketPrice).filter(Boolean)
+  if (entry.type === 'product') {
+    const product = entry.product
+    return product.referenceStatus === 'new_product_estimate'
+      ? getOfficialPrice(product, product.storages[0])
+      : getPrimaryMarketPrice(product)
+  }
+  const prices = entry.variants.filter(product => product.referenceStatus !== 'new_product_estimate')
+    .map(getPrimaryMarketPrice).filter(Boolean)
   return prices.length ? Math.min(...prices) : null
 }
 
@@ -670,8 +682,11 @@ export default function QueryPage() {
     : selectedStorage
   const lowLiquidityIphone = isLowLiquidityIphone(selectedProduct, displayAvgValue)
   const lowLiquidityRange = lowLiquidityIphone ? getLowLiquidityRange(displayAvgValue) : null
-  const discount = !lowLiquidityIphone && displayAvgValue && displayRetail ? Math.round((1 - displayAvgValue / displayRetail) * 100) : null
   const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
+  const officialOnly = selectedProduct?.referenceStatus === 'new_product_estimate' && !isLiveMarketPrice
+  const discount = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn
+    && !lowLiquidityIphone && liveAvg.avg > 0 && liveAvg.avg < retail
+    ? Math.round((1 - liveAvg.avg / retail) * 100) : null
   const evidenceLabel = macEstimate?.marketAddOn > 0 ? '規格加值估價' : isLiveMarketPrice
     ? liveAvg.basis === 'confirmed_sales' ? '已審核成交行情' : '近期刊登行情'
     : '參考行情'
@@ -682,7 +697,8 @@ export default function QueryPage() {
     launchPrice: macEstimate?.estimatedRetail,
   })
   const storageBars = buildStorageBars(selectedProduct).map(row => row.storage === selectedStorage
-    ? { ...row, market: displayAvgValue, retail: displayRetail } : row)
+    ? { ...row, market: displayAvgValue, retail: displayRetail }
+    : selectedProduct.referenceStatus === 'new_product_estimate' ? { ...row, market: null } : row)
   const empiricalRange = isLiveMarketPrice && (!macEstimate || macEstimate.marketAddOn === 0) ? liveAvg.range : null
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
     low: capToMarketCeiling(empiricalRange.low, marketCeiling), target: displayAvgValue,
@@ -794,10 +810,12 @@ export default function QueryPage() {
                 const product = entry.type === 'product' ? entry.product : entry.variants[0]
                 const title = entry.type === 'product' ? product.name : entry.name
                 const subtitle = entry.type === 'product'
-                  ? isLowLiquidityIphone(product, product.marketAvg[product.storages[0]])
+                  ? product.referenceStatus === 'new_product_estimate'
+                    ? `原廠參考售價 ${formatMoney(primaryPrice)} 起`
+                    : isLowLiquidityIphone(product, product.marketAvg[product.storages[0]])
                     ? `低流動性 ${formatMarketValue(product, product.marketAvg[product.storages[0]])}`
                     : `參考估價 $${product.marketAvg[product.storages[0]]?.toLocaleString()}+`
-                  : isLowLiquidityIphone(product, primaryPrice)
+                  : primaryPrice == null ? `${entry.variants.length} 個型號` : isLowLiquidityIphone(product, primaryPrice)
                     ? `${entry.variants.length} 個型號，低流動性 ${formatMarketValue(product, primaryPrice)}`
                     : `${entry.variants.length} 個型號，參考估價 $${primaryPrice?.toLocaleString()} 起`
                 return (
@@ -840,10 +858,9 @@ export default function QueryPage() {
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">{selectedProduct.category}</span>
                       {monthsOld != null && <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">上市 {monthsOld} 個月</span>}
-                      {selectedProduct.referenceStatus === 'new_product_estimate' && !isLiveMarketPrice && <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">新品估價</span>}
                     </div>
                     <h2 className="text-[28px] font-semibold text-[#1d1d1f] tracking-tight">{selectedProduct.name}</h2>
-                    <p className="text-[13px] text-[#6e6e73] mt-1">{evidenceLabel} · 原廠參考售價</p>
+                    <p className="text-[13px] text-[#6e6e73] mt-1">{officialOnly ? '原廠參考售價' : `${evidenceLabel} · 原廠參考售價`}</p>
                   </div>
                 </div>
 
@@ -870,7 +887,7 @@ export default function QueryPage() {
                   </div>
                 )}
 
-                {macConfig && macEstimate ? (
+                {!officialOnly && macConfig && macEstimate ? (
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white space-y-5">
                     <div className="flex items-start justify-between gap-4">
                       <div>
@@ -964,8 +981,15 @@ export default function QueryPage() {
                   </div>
                 )}
 
+                {officialOnly ? (
+                  <div className="bg-[#f5f5f7] rounded-2xl p-4">
+                    <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">原廠參考售價</p>
+                    <p className="text-[22px] font-semibold text-[#1d1d1f]">{formatMoney(retail)}</p>
+                    {selectedProduct.specLabel && <p className="text-[12px] text-[#6e6e73] mt-1">{selectedProduct.specLabel}</p>}
+                  </div>
+                ) : (<>
                 {/* KPI cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className={`grid grid-cols-1 gap-3 ${lowLiquidityIphone || discount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                   <div className="bg-[#f5f5f7] rounded-2xl p-4">
                     <div className="text-[11px] text-[#6e6e73] mb-1 font-medium flex items-center gap-1">
                       {lowLiquidityIphone ? '低流動性區間' : `${evidenceLabel}${isLiveMarketPrice ? `（${liveAvg.count} 個來源）` : ''}`}
@@ -1000,10 +1024,10 @@ export default function QueryPage() {
                     {!avgLoading && liveAvg?.coolingCount > 0 && <p className="text-[10px] text-[#b36b00] mt-1">{liveAvg.coolingCount} 筆已審核資料等待發布批次</p>}
                     {!avgLoading && liveAvg === false && <p className="text-[10px] text-[#b36b00] mt-1">市場資料讀取失敗，暫用模型估價</p>}
                   </div>
-                  <div className="bg-[#e3f2fd] rounded-2xl p-4">
+                  {(lowLiquidityIphone || discount > 0) && <div className="bg-[#e3f2fd] rounded-2xl p-4">
                     <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">{lowLiquidityIphone ? '市場狀態' : '參考折扣'}</p>
                     <p className="text-[22px] font-semibold text-[#0071e3] tracking-tight">{lowLiquidityIphone ? '低流動性' : discount != null ? `${discount}% off` : '—'}</p>
-                  </div>
+                  </div>}
                   <a href="https://www.apple.com/tw/trade-in/" target="_blank" rel="noreferrer"
                     className="bg-[#fce4ec] rounded-2xl p-4 flex flex-col justify-between hover:opacity-80 transition-opacity">
                     <div>
@@ -1028,7 +1052,7 @@ export default function QueryPage() {
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{hasReportedTrend ? '成交歷史中位數' : '示意折舊曲線'}</p>
+                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{hasReportedTrend ? '成交歷史中位數' : selectedProduct.category === 'iPhone' ? '逐年折舊試算' : '示意折舊曲線'}</p>
                         <p className="text-[13px] text-[#6e6e73] mt-1">{hasReportedTrend ? '依回報日期整理，非連續每日報價' : '模型試算，非真實歷史成交'}</p>
                       </div>
                       <TrendingDown size={18} className="text-[#ff3b30]" />
@@ -1039,7 +1063,7 @@ export default function QueryPage() {
                           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                           <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} />
                           <YAxis tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} tickFormatter={v => `$${Math.round(v / 1000)}k`} width={42} />
-                          <Tooltip formatter={v => [lowLiquidityIphone ? formatMarketValue(selectedProduct, v) : formatMoney(v), '行情']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
+                          <Tooltip formatter={v => [formatMoney(v), hasReportedTrend ? '成交中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
                           <Line type="monotone" dataKey="price" stroke="#ff3b30" strokeWidth={2.5} dot={{ r: 3, fill: '#ff3b30' }} activeDot={{ r: 5 }} />
                         </LineChart>
                       </ResponsiveContainer>
@@ -1161,6 +1185,8 @@ export default function QueryPage() {
                     <p className="text-[13px] text-[#6e6e73]">點擊右側按鈕取得 AI 買賣建議</p>
                   )}
                 </div>
+
+                </>)}
 
                 {/* 可選顏色 */}
                 <div>

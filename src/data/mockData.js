@@ -2046,6 +2046,14 @@ function cumulativeIphoneDrop(monthsOld, firstYearDrop) {
   return drop
 }
 
+export function estimateIphoneDepreciation(product, launch, monthsOld) {
+  const firstYearDrop = product.name.startsWith('iPhone SE')
+    ? Math.min(8000, launch * 0.3)
+    : firstYearIphoneDrop(product.name)
+  const expectedDrop = cumulativeIphoneDrop(monthsOld, firstYearDrop)
+  return Math.round(Math.max(500, launch * 0.1, launch - expectedDrop) / 100) * 100
+}
+
 for (const product of APPLE_PRODUCTS) {
   if (product.category !== 'iPhone' || !product.launchDate) continue
 
@@ -2055,11 +2063,7 @@ for (const product of APPLE_PRODUCTS) {
     const current = product.marketAvg?.[storage]
     if (!launch || !current) continue
 
-    const firstYearDrop = product.name.startsWith('iPhone SE')
-      ? Math.min(8000, launch * 0.3)
-      : firstYearIphoneDrop(product.name)
-    const expectedDrop = cumulativeIphoneDrop(monthsOld, firstYearDrop)
-    const inferred = Math.round(Math.max(500, launch * 0.1, launch - expectedDrop) / 100) * 100
+    const inferred = estimateIphoneDepreciation(product, launch, monthsOld)
     product.marketAvg[storage] = Math.min(current, inferred)
   }
 }
