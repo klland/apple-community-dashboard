@@ -477,14 +477,6 @@ function isEntrySelected(entry, selectedProduct) {
   return entry.variants.some(product => product.id === selectedProduct.id)
 }
 
-function getMacSpecSummary(config, spec) {
-  if (!config || !spec) return ''
-  return config.groups
-    .map(group => group.options.find(option => option.value === spec[group.key])?.label ?? spec[group.key])
-    .join(' / ')
-}
-
-
 export default function QueryPage() {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('全部')
@@ -493,9 +485,6 @@ export default function QueryPage() {
   const [selectedProduct, setSelectedProduct] = useState(initialProduct)
   const [selectedStorage, setSelectedStorage] = useState(initialProduct?.storages[0] ?? '')
   const [selectedMacSpec, setSelectedMacSpec] = useState(null)
-  const [aiAnalysis, setAiAnalysis] = useState('')
-  const [aiLoading, setAiLoading] = useState(false)
-  const [aiError, setAiError] = useState('')
   const [liveAvg, setLiveAvg] = useState(null)   // null = 尚未載入, false = 無資料
   const [liveDailyPrices, setLiveDailyPrices] = useState([])
   const [avgLoading, setAvgLoading] = useState(false)
@@ -531,8 +520,6 @@ export default function QueryPage() {
     if (filtered.length === 0) {
       setSelectedProduct(null)
       setSelectedStorage('')
-      setAiAnalysis('')
-      setAiError('')
       setLiveAvg(null)
       setLiveDailyPrices([])
       return
@@ -542,8 +529,6 @@ export default function QueryPage() {
       const nextProduct = filtered[0]
       setSelectedProduct(nextProduct)
       setSelectedStorage(nextProduct.storages[0])
-      setAiAnalysis('')
-      setAiError('')
       setLiveAvg(null)
       setLiveDailyPrices([])
     }
@@ -557,8 +542,6 @@ export default function QueryPage() {
 
     setSelectedStorage(macConfig.baseStorage)
     setSelectedMacSpec(getDefaultMacSpec(macConfig))
-    setAiAnalysis('')
-    setAiError('')
     setLiveAvg(null)
     setLiveDailyPrices([])
   }, [macConfig])
@@ -569,8 +552,6 @@ export default function QueryPage() {
     const config = getMacSpecConfig(product.id)
     setSelectedStorage(config?.baseStorage ?? product.storages[0])
     setSelectedMacSpec(config ? getDefaultMacSpec(config) : null)
-    setAiAnalysis('')
-    setAiError('')
     setLiveAvg(null)
     setLiveDailyPrices([])
     // 手機版：選完產品自動捲到詳情區
@@ -586,8 +567,6 @@ export default function QueryPage() {
       void trackSearchEvent({ eventType: 'storage_select', product: selectedProduct, storage })
     }
     setSelectedStorage(storage)
-    setAiAnalysis('')
-    setAiError('')
     setLiveAvg(null)
   }
 
@@ -597,8 +576,6 @@ export default function QueryPage() {
       ...(current ?? getDefaultMacSpec(macConfig)),
       [key]: value,
     }))
-    setAiAnalysis('')
-    setAiError('')
   }
 
   // 每次型號或容量改變時，從 Supabase 撈最新均價
@@ -625,32 +602,6 @@ export default function QueryPage() {
       clearTimeout(loadingId)
     }
   }, [selectedProduct, selectedStorage])
-
-  function fetchAiAnalysis() {
-    if (!selectedProduct || !selectedStorage || !displayAvgValue) return
-    setAiLoading(true)
-    setAiError('')
-    setAiAnalysis('')
-
-    setTimeout(() => {
-      const avg = displayAvgValue
-      if (isLowLiquidityIphone(selectedProduct, avg)) {
-        const range = getLowLiquidityRange(avg)
-        const rangeText = range ? `$${range.low.toLocaleString()} - $${range.high.toLocaleString()}` : '低價區間'
-        setAiAnalysis(`${selectedProduct.name} ${displayStorageLabel} 已屬低流動性老機，參考區間約 ${rangeText}。這類手機價格受外觀、電池健康度、是否能正常使用與配件影響很大，能賣就賣，外觀好才有溢價；外觀差或電池差時不用再用精準均價估算。`)
-        setAiLoading(false)
-        return
-      }
-      const ceiling = adviceCeiling
-      const lowOffer = capToMarketCeiling(Math.round(avg*0.95/100)*100, ceiling)
-      const highOffer = capToMarketCeiling(Math.round(avg*1.05/100)*100, ceiling)
-      const basis = isLiveMarketPrice
-        ? `採計 ${liveAvg.count} 個已審核獨立來源，依${liveAvg.basis === 'confirmed_sales' ? '成交' : '刊登'}價格中位數計算。`
-        : '有效成交樣本不足，目前採用參考估價。'
-      setAiAnalysis(`${selectedProduct.name} ${displayStorageLabel} 參考價 $${avg.toLocaleString()}。${basis}${macEstimate ? '高配差額為模型估算，並非該組合成交均價。' : ''} 議價試算約 $${lowOffer.toLocaleString()}–$${highOffer.toLocaleString()}，不是實測成交分布；請依電池、外觀、保固與配件判斷。`)
-      setAiLoading(false)
-    }, 800)
-  }
 
   // loading 中沿用 mockData，載入完才切換（避免數字閃跳）。
   // 真實成交優先於模型預設；新品通路最低價只作為二手價的單向上限。
@@ -682,9 +633,6 @@ export default function QueryPage() {
   const displayAvgValue = hasConfirmedPrice && !macEstimate?.marketAddOn
     ? avgValue : macEstimate?.estimatedMarket ?? avgValue
   const displayRetail = macEstimate?.estimatedRetail ?? retail
-  const displayStorageLabel = macEstimate
-    ? getMacSpecSummary(macConfig, macEstimate.spec)
-    : selectedStorage
   const lowLiquidityIphone = isLowLiquidityIphone(selectedProduct, displayAvgValue)
   const lowLiquidityRange = lowLiquidityIphone ? getLowLiquidityRange(displayAvgValue) : null
   const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
@@ -1179,21 +1127,6 @@ export default function QueryPage() {
                     </div>
                   </div>
                 )}
-
-                {/* AI 分析 */}
-                <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">議價建議</p>
-                    <button onClick={fetchAiAnalysis} disabled={aiLoading}
-                      className="text-[13px] px-4 py-1.5 bg-[#0071e3] text-white rounded-full hover:bg-[#0077ed] disabled:opacity-50 transition font-medium">
-                      {aiLoading ? '計算中…' : aiAnalysis ? '重新計算' : '試算'}
-                    </button>
-                  </div>
-                  {aiError && <p className="text-[13px] text-[#ff3b30]">{aiError}</p>}
-                  {aiAnalysis && (
-                    <p className="text-[14px] text-[#1d1d1f] leading-relaxed">{aiAnalysis}</p>
-                  )}
-                </div>
 
                 {/* 可選顏色 */}
                 <div>
