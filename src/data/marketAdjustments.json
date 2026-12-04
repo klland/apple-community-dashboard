@@ -3,6 +3,16 @@
     "lastUpdated": "2026-06-30",
     "month": "2026-06",
     "note": "Visible but conservative Taiwan second-hand market uplift after Apple Taiwan official price increases. Values are rounded to the nearest NT$100.",
+    "communityListingReview": {
+      "checkedOn": "2026-12-04",
+      "basis": "Asking prices used to calibrate reference estimates, not confirmed sales.",
+      "references": {
+        "macbook-air-m3-15/8G/256G": ["https://www.facebook.com/groups/1704458599779581/permalink/5835297973362269/"],
+        "macbook-air-m4-13/16G/256G": ["https://www.facebook.com/groups/1704458599779581/permalink/5824803481078385/"],
+        "macbook-air-m5-15/16G/512G": ["https://www.facebook.com/groups/1704458599779581/permalink/5845089839049749/"],
+        "macbook-pro-14-m2-pro/16G/512G": ["https://www.facebook.com/groups/1704458599779581/permalink/5845475322344534/", "https://www.facebook.com/groups/1704458599779581/permalink/5812720522286681/"]
+      }
+    },
     "referenceReview": {
       "checkedAt": "2026-11-01T09:07:28.480Z",
       "sources": [
@@ -130,10 +140,10 @@
       "16G/512G": 35300
     },
     "macbook-air-m5-15": {
-      "16G/512G": 42300
+      "16G/512G": 40000
     },
     "macbook-air-m4-13": {
-      "16G/256G": 28900
+      "16G/256G": 28000
     },
     "macbook-air-m4-15": {
       "16G/256G": 35300
@@ -142,7 +152,10 @@
       "8G/256G": 22000
     },
     "macbook-air-m3-15": {
-      "8G/256G": 32200
+      "8G/256G": 22000
+    },
+    "macbook-pro-14-m2-pro": {
+      "16G/512G": 32000
     },
     "macbook-pro-16-m4-pro": {
       "24G/512G": 60000

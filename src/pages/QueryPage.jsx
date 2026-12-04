@@ -73,22 +73,26 @@ function getMonthsOld(product) {
 function buildDepreciationTrend(product, storage, currentValue, options = {}) {
   if (!product || !storage) return []
   const launch = options.launchPrice ?? getLaunchPrice(product, storage)
-  if (product.category === 'iPhone' && launch) {
-    return Array.from({ length: 7 }, (_, year) => ({
-      label: year === 0 ? '上市' : `第 ${year} 年`,
-      price: year === 0 ? launch : estimateIphoneDepreciation(product, launch, year * 12),
-    }))
-  }
   const current = currentValue ?? product.marketAvg[storage]
-  if (!launch || !current) return []
+  const launchedAt = Date.parse(`${product.launchDate}T00:00:00+08:00`)
+  if (!launch || !current || !Number.isFinite(launchedAt)) return []
 
-  const monthsOld = Math.max(getMonthsOld(product) ?? 1, 1)
-  const points = [0, 0.2, 0.4, 0.6, 0.8, 1]
-  return points.map((pct, idx) => {
-    const value = Math.round((launch - (launch - current) * Math.pow(pct, 0.72)) / 100) * 100
+  const daysOld = Math.max(0, (Date.now() - launchedAt) / 86400000)
+  const monthsOld = daysOld / 30.4375
+  const segments = Math.max(1, Math.min(5, Math.floor(daysOld)))
+  const iphoneDrop = product.category === 'iPhone'
+    ? launch - estimateIphoneDepreciation(product, launch, monthsOld) : 0
+  return Array.from({ length: segments + 1 }, (_, idx) => {
+    const pct = idx / segments
+    const progress = iphoneDrop > 0
+      ? (launch - estimateIphoneDepreciation(product, launch, monthsOld * pct)) / iphoneDrop
+      : Math.pow(pct, 0.72)
+    const elapsedDays = Math.floor(daysOld * pct)
     return {
-      label: idx === 0 ? '上市' : idx === points.length - 1 ? '現在' : `${Math.round(monthsOld * pct)}月`,
-      price: value,
+      label: idx === 0 ? '上市' : idx === segments ? '現在' : daysOld < 180
+        ? `第 ${elapsedDays} 天` : `${Math.floor(monthsOld * pct)} 個月`,
+      price: idx === 0 ? launch : idx === segments ? current
+        : Math.round((launch + (current - launch) * progress) / 100) * 100,
     }
   })
 }
@@ -677,10 +681,7 @@ export default function QueryPage() {
   const lowLiquidityIphone = isLowLiquidityIphone(selectedProduct, displayAvgValue)
   const lowLiquidityRange = lowLiquidityIphone ? getLowLiquidityRange(displayAvgValue) : null
   const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
-  const launchReferenceOnly = selectedProduct?.referenceStatus === 'new_product_estimate' && !isLiveMarketPrice
   const launchReferencePrice = selectedProduct && selectedStorage ? getLaunchPrice(selectedProduct, selectedStorage) : null
-  const launchReferenceDrop = launchReferencePrice > 0 && avgValue > 0
-    ? Math.max(0, Math.round((1 - avgValue / launchReferencePrice) * 100)) : null
   const discount = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn
     && !lowLiquidityIphone && liveAvg.avg > 0 && liveAvg.avg < retail
     ? Math.round((1 - liveAvg.avg / retail) * 100) : null
@@ -690,12 +691,14 @@ export default function QueryPage() {
   const monthsOld = getMonthsOld(selectedProduct)
   const reportedPriceTrend = buildReportedPriceTrend(liveDailyPrices)
   const hasReportedTrend = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn && reportedPriceTrend.length >= 2
-  const depreciationTrend = hasReportedTrend ? reportedPriceTrend : buildDepreciationTrend(selectedProduct, selectedStorage, displayAvgValue, {
-    launchPrice: macEstimate?.estimatedRetail,
-  })
+  const [trendView, setTrendView] = useState('depreciation')
+  const showReportedTrend = hasReportedTrend && trendView === 'sales'
+  const depreciationTrend = showReportedTrend ? reportedPriceTrend
+    : buildDepreciationTrend(selectedProduct, selectedStorage, displayAvgValue, {
+        launchPrice: launchReferencePrice + (macEstimate?.estimatedRetail - retail || 0),
+      })
   const storageBars = buildStorageBars(selectedProduct).map(row => row.storage === selectedStorage
-    ? { ...row, market: displayAvgValue, retail: displayRetail }
-    : selectedProduct.referenceStatus === 'new_product_estimate' ? { ...row, market: null } : row)
+    ? { ...row, market: displayAvgValue, retail: displayRetail } : row)
   const empiricalRange = isLiveMarketPrice && (!macEstimate || macEstimate.marketAddOn === 0) ? liveAvg.range : null
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
     low: capToMarketCeiling(empiricalRange.low, marketCeiling), target: displayAvgValue,
@@ -855,7 +858,7 @@ export default function QueryPage() {
                       {monthsOld != null && <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">上市 {monthsOld} 個月</span>}
                     </div>
                     <h2 className="text-[28px] font-semibold text-[#1d1d1f] tracking-tight">{selectedProduct.name}</h2>
-                    <p className="text-[13px] text-[#6e6e73] mt-1">{launchReferenceOnly ? '參考行情' : `${evidenceLabel} · 原廠參考售價`}</p>
+                    <p className="text-[13px] text-[#6e6e73] mt-1">{evidenceLabel} · 原廠參考售價</p>
                   </div>
                 </div>
 
@@ -882,7 +885,7 @@ export default function QueryPage() {
                   </div>
                 )}
 
-                {!launchReferenceOnly && macConfig && macEstimate ? (
+                {macConfig && macEstimate ? (
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white space-y-5">
                     <div className="flex items-start justify-between gap-4">
                       <div>
@@ -976,14 +979,6 @@ export default function QueryPage() {
                   </div>
                 )}
 
-                {launchReferenceOnly ? (
-                  <div className="bg-[#f5f5f7] rounded-2xl p-4">
-                    <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">參考行情</p>
-                    <p className="text-[22px] font-semibold text-[#1d1d1f]">{formatMoney(avgValue)}</p>
-                    <p className="text-[12px] text-[#6e6e73] mt-1">上市價 {formatMoney(launchReferencePrice)}{launchReferenceDrop != null && ` · 參考跌幅 ${launchReferenceDrop}%`}</p>
-                    {selectedProduct.specLabel && <p className="text-[12px] text-[#6e6e73] mt-1">{selectedProduct.specLabel}</p>}
-                  </div>
-                ) : (<>
                 {/* KPI cards */}
                 <div className={`grid grid-cols-1 gap-3 ${lowLiquidityIphone || discount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                   <div className="bg-[#f5f5f7] rounded-2xl p-4">
@@ -1028,9 +1023,9 @@ export default function QueryPage() {
                     className="bg-[#fce4ec] rounded-2xl p-4 flex flex-col justify-between hover:opacity-80 transition-opacity">
                     <div>
                       <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">官方回收估價</p>
-                      <p className="text-[18px] font-semibold text-[#ff3b30] tracking-tight leading-snug">前往 Apple<br />官網試算 →</p>
+                      <p className="text-[18px] font-semibold text-[#ff3b30] tracking-tight leading-snug">前往 Apple<br />查詢回收資格 →</p>
                     </div>
-                    <p className="text-[10px] text-[#ff3b30] mt-2 opacity-70">實際金額依機況而定</p>
+                    <p className="text-[10px] text-[#ff3b30] mt-2 opacity-70">適用型號與估價以 Apple 為準</p>
                   </a>
                 </div>
 
@@ -1048,28 +1043,39 @@ export default function QueryPage() {
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{hasReportedTrend ? '成交歷史中位數' : selectedProduct.category === 'iPhone' ? '逐年折舊試算' : '示意折舊曲線'}</p>
-                        <p className="text-[13px] text-[#6e6e73] mt-1">{hasReportedTrend ? '依回報日期整理，非連續每日報價' : '模型試算，非真實歷史成交'}</p>
+                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{showReportedTrend ? '成交歷史中位數' : '上市至今折舊曲線'}</p>
+                        <p className="text-[13px] text-[#6e6e73] mt-1">{showReportedTrend ? '依回報日期整理，非連續每日報價' : '模型試算，非真實歷史成交'}</p>
                       </div>
                       <TrendingDown size={18} className="text-[#ff3b30]" />
                     </div>
-                    <div className="h-48">
+                    {hasReportedTrend && (
+                      <div className="flex flex-wrap gap-1 mb-3" role="group" aria-label="價格圖表">
+                        {[['depreciation', '折舊曲線'], ['sales', '成交歷史']].map(([view, label]) => (
+                          <button key={view} type="button" aria-pressed={trendView === view}
+                            onClick={() => setTrendView(view)}
+                            className={`px-3 py-1 rounded-md text-xs ${trendView === view ? 'bg-[#1d1d1f] text-white' : 'bg-[#f5f5f7] text-[#1d1d1f]'}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {depreciationTrend.length ? <div className="h-48">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={depreciationTrend} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
                           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                           <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} />
                           <YAxis tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} tickFormatter={v => `$${Math.round(v / 1000)}k`} width={42} />
-                          <Tooltip formatter={v => [formatMoney(v), hasReportedTrend ? '成交中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
+                          <Tooltip formatter={v => [formatMoney(v), showReportedTrend ? '成交中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
                           <Line type="monotone" dataKey="price" stroke="#ff3b30" strokeWidth={2.5} dot={{ r: 3, fill: '#ff3b30' }} activeDot={{ r: 5 }} />
                         </LineChart>
                       </ResponsiveContainer>
-                    </div>
+                    </div> : <p className="h-48 grid place-items-center text-sm text-[#6e6e73]">缺少上市資料</p>}
                   </div>
 
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">容量價差</p>
+                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{selectedProduct.storages.length > 1 ? '規格價差' : '價格比較'}</p>
                         <p className="text-[13px] text-[#6e6e73] mt-1">原廠價 vs 參考價；僅選中規格採即時資料</p>
                       </div>
                       <Activity size={18} className="text-[#0071e3]" />
@@ -1181,8 +1187,6 @@ export default function QueryPage() {
                     <p className="text-[13px] text-[#6e6e73]">點擊右側按鈕取得 AI 買賣建議</p>
                   )}
                 </div>
-
-                </>)}
 
                 {/* 可選顏色 */}
                 <div>
