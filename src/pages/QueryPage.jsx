@@ -125,7 +125,11 @@ function buildStorageBars(product) {
 }
 
 function getMarketCeiling(product, storage) {
-  return product?.newProductPriceCeiling?.[storage] ?? null
+  const ceiling = Math.min(
+    product?.newProductPriceCeiling?.[storage] ?? Infinity,
+    product?.referencePriceCeiling?.[storage] ?? Infinity,
+  )
+  return Number.isFinite(ceiling) ? ceiling : null
 }
 
 function capToMarketCeiling(value, ceiling) {
@@ -655,10 +659,11 @@ export default function QueryPage() {
   const marketCeiling = selectedProduct && selectedStorage
     ? getMarketCeiling(selectedProduct, selectedStorage)
     : null
+  const hasConfirmedPrice = !avgLoading && liveAvg?.basis === 'confirmed_sales' && liveAvg.avg != null
   const avgRaw = selectedProduct && selectedStorage
     ? capToMarketCeiling(liveAvg?.avg != null && !avgLoading
         ? liveAvg.avg
-        : adjustedReference, marketCeiling)
+        : adjustedReference, hasConfirmedPrice ? selectedProduct.newProductPriceCeiling?.[selectedStorage] : marketCeiling)
     : null
   const avgValue = avgRaw != null ? Math.round(avgRaw / 100) * 100 : null
   const retail = selectedProduct && selectedStorage ? getOfficialPrice(selectedProduct, selectedStorage) : null
@@ -700,9 +705,11 @@ export default function QueryPage() {
   const storageBars = buildStorageBars(selectedProduct).map(row => row.storage === selectedStorage
     ? { ...row, market: displayAvgValue, retail: displayRetail } : row)
   const empiricalRange = isLiveMarketPrice && (!macEstimate || macEstimate.marketAddOn === 0) ? liveAvg.range : null
+  const rangeCeiling = hasConfirmedPrice && empiricalRange
+    ? selectedProduct.newProductPriceCeiling?.[selectedStorage] : marketCeiling
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
-    low: capToMarketCeiling(empiricalRange.low, marketCeiling), target: displayAvgValue,
-    high: capToMarketCeiling(empiricalRange.high, marketCeiling), isWatch: selectedProduct.category === 'Apple Watch', observed: true,
+    low: capToMarketCeiling(empiricalRange.low, rangeCeiling), target: displayAvgValue,
+    high: capToMarketCeiling(empiricalRange.high, rangeCeiling), isWatch: selectedProduct.category === 'Apple Watch', observed: true,
   } : getPriceBand(selectedProduct, displayAvgValue, macEstimate?.newProductGuardrail ?? marketCeiling)
   const categoryProducts = selectedProduct
     ? APPLE_PRODUCTS.filter(p => p.category === selectedProduct.category)

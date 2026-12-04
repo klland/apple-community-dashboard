@@ -55,6 +55,8 @@ const PRODUCT_CATALOG = [
     launchPrice: { '256G': 74900, '512G': 81900, '1T': 96900, '2T': 118900 },
     basePrice: { '256G': 74900, '512G': 81900, '1T': 96900, '2T': 118900 },
     marketAvg: { '256G': 67400, '512G': 73700, '1T': 87200, '2T': 107000 },
+    // Community asking-price review, not confirmed sales or new retail prices.
+    askingPriceCeiling: { '256G': 63000, '512G': 74000, '2T': 95000 },
     referenceStatus: 'new_product_estimate',
     sourceUrl: 'https://www.apple.com/tw/shop/buy-iphone/iphone-duo', tradeInPrice: null,
   },
@@ -2173,6 +2175,29 @@ for (const product of APPLE_PRODUCTS) {
       .filter(Number.isFinite))
     if (!Number.isFinite(lowestNewPrice)) continue
     product.marketAvg[storage] = Math.min(current, toSecondHandAverageCeiling(lowestNewPrice))
+  }
+}
+
+for (const product of APPLE_PRODUCTS) {
+  if (!product.askingPriceCeiling) continue
+  let ceiling = Infinity
+  product.referencePriceCeiling = {}
+  for (const storage of [...product.storages].reverse()) {
+    ceiling = Math.min(ceiling, product.askingPriceCeiling[storage] ?? Infinity)
+    if (!Number.isFinite(ceiling)) continue
+    const lower = product.storages.slice(0, product.storages.indexOf(storage))
+      .reverse().find(key => product.askingPriceCeiling[key] != null)
+    const higher = product.storages.slice(product.storages.indexOf(storage) + 1)
+      .find(key => product.askingPriceCeiling[key] != null)
+    let referenceCeiling = ceiling
+    if (product.askingPriceCeiling[storage] == null && lower && higher) {
+      const fraction = (product.launchPrice[storage] - product.launchPrice[lower]) /
+        (product.launchPrice[higher] - product.launchPrice[lower])
+      const lowerCeiling = product.askingPriceCeiling[lower]
+      referenceCeiling = toHundredFloor(lowerCeiling + (ceiling - lowerCeiling) * fraction)
+    }
+    product.referencePriceCeiling[storage] = referenceCeiling
+    product.marketAvg[storage] = Math.min(product.marketAvg[storage], toHundredFloor(referenceCeiling * 0.97))
   }
 }
 

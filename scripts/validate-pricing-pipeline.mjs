@@ -119,6 +119,12 @@ for (const [id, prices] of Object.entries(novemberReleases)) {
 }
 assert(november.get('imac-m6-12c').marketAvg['16G/256G'] > november.get('imac-m6-10c').marketAvg['16G/256G'])
 const december = evaluate('2026-12-04T12:00:00+08:00')
+const duo = december.find(product => product.id === 'iphone-duo')
+for (const [storage, ceiling] of Object.entries({ '256G': 63000, '512G': 74000, '1T': 82500, '2T': 95000 })) {
+  assert.equal(duo.referencePriceCeiling[storage], ceiling)
+  assert(duo.marketAvg[storage] < ceiling, `Duo ${storage}: reference must stay below asking-price ceiling`)
+}
+assert.equal(duo.askingPriceCeiling['1T'], undefined, 'Duo 1T must not claim a direct listing sample')
 for (const [id, storage] of [['macbook-pro-14-m6', '16G/1T'], ['imac-m6-10c', '16G/256G']]) {
   const earlier = november.get(id)
   const later = december.find(product => product.id === id)
