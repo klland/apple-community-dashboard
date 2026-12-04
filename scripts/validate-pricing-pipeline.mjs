@@ -119,6 +119,8 @@ for (const [id, prices] of Object.entries(novemberReleases)) {
 }
 assert(november.get('imac-m6-12c').marketAvg['16G/256G'] > november.get('imac-m6-10c').marketAvg['16G/256G'])
 const december = evaluate('2026-12-04T12:00:00+08:00')
+assert.equal(december.find(product => product.id === 'apple-tv-4k-4').marketAvg['標準版'], 8700)
+assert.equal(december.find(product => product.id === 'homepod-mini-2').marketAvg['標準版'], 4200)
 const duo = december.find(product => product.id === 'iphone-duo')
 for (const [storage, ceiling] of Object.entries({ '256G': 63000, '512G': 74000, '1T': 82500, '2T': 95000 })) {
   assert.equal(duo.referencePriceCeiling[storage], ceiling)

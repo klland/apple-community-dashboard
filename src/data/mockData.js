@@ -1949,7 +1949,8 @@ function maxDiscountForLatestProduct(monthsOld, highSpec) {
 function launchAgeDiscount(monthsOld, highSpec) {
   const key = highSpec ? 'highSpec' : 'standard'
   let previousMonth = 0
-  let previousRate = 0
+  // The day-one reference is for an opened unit, not a new retail unit.
+  let previousRate = highSpec ? 0.09 : 0.12
   for (const tier of MAX_DISCOUNT_TIERS) {
     if (monthsOld <= tier.months) {
       const share = (monthsOld - previousMonth) / (tier.months - previousMonth)
@@ -1969,9 +1970,10 @@ for (const product of APPLE_PRODUCTS) {
     if (!launch) continue
     if (product.category === 'iPhone') {
       product.marketAvg[storage] = estimateIphoneDepreciation(product, launch, monthsOld)
-    } else if (product.marketAvg[storage] == null) {
+    } else {
       const rate = launchAgeDiscount(monthsOld, isHighSpecVariant(product, storage))
-      product.marketAvg[storage] = Math.min(launch, Math.round(launch * (1 - rate) / 100) * 100)
+      const ageReference = Math.round(launch * (1 - rate) / 100) * 100
+      product.marketAvg[storage] = Math.min(product.marketAvg[storage] ?? Infinity, ageReference)
     }
   }
 }
