@@ -457,14 +457,8 @@ function buildProductEntries(products, options = {}) {
 }
 
 function getEntryPrimaryPrice(entry) {
-  if (entry.type === 'product') {
-    const product = entry.product
-    return product.referenceStatus === 'new_product_estimate'
-      ? getOfficialPrice(product, product.storages[0])
-      : getPrimaryMarketPrice(product)
-  }
-  const prices = entry.variants.filter(product => product.referenceStatus !== 'new_product_estimate')
-    .map(getPrimaryMarketPrice).filter(Boolean)
+  if (entry.type === 'product') return getPrimaryMarketPrice(entry.product)
+  const prices = entry.variants.map(getPrimaryMarketPrice).filter(Boolean)
   return prices.length ? Math.min(...prices) : null
 }
 
@@ -683,7 +677,10 @@ export default function QueryPage() {
   const lowLiquidityIphone = isLowLiquidityIphone(selectedProduct, displayAvgValue)
   const lowLiquidityRange = lowLiquidityIphone ? getLowLiquidityRange(displayAvgValue) : null
   const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
-  const officialOnly = selectedProduct?.referenceStatus === 'new_product_estimate' && !isLiveMarketPrice
+  const launchReferenceOnly = selectedProduct?.referenceStatus === 'new_product_estimate' && !isLiveMarketPrice
+  const launchReferencePrice = selectedProduct && selectedStorage ? getLaunchPrice(selectedProduct, selectedStorage) : null
+  const launchReferenceDrop = launchReferencePrice > 0 && avgValue > 0
+    ? Math.max(0, Math.round((1 - avgValue / launchReferencePrice) * 100)) : null
   const discount = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn
     && !lowLiquidityIphone && liveAvg.avg > 0 && liveAvg.avg < retail
     ? Math.round((1 - liveAvg.avg / retail) * 100) : null
@@ -810,9 +807,7 @@ export default function QueryPage() {
                 const product = entry.type === 'product' ? entry.product : entry.variants[0]
                 const title = entry.type === 'product' ? product.name : entry.name
                 const subtitle = entry.type === 'product'
-                  ? product.referenceStatus === 'new_product_estimate'
-                    ? `原廠參考售價 ${formatMoney(primaryPrice)} 起`
-                    : isLowLiquidityIphone(product, product.marketAvg[product.storages[0]])
+                  ? isLowLiquidityIphone(product, product.marketAvg[product.storages[0]])
                     ? `低流動性 ${formatMarketValue(product, product.marketAvg[product.storages[0]])}`
                     : `參考估價 $${product.marketAvg[product.storages[0]]?.toLocaleString()}+`
                   : primaryPrice == null ? `${entry.variants.length} 個型號` : isLowLiquidityIphone(product, primaryPrice)
@@ -860,7 +855,7 @@ export default function QueryPage() {
                       {monthsOld != null && <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">上市 {monthsOld} 個月</span>}
                     </div>
                     <h2 className="text-[28px] font-semibold text-[#1d1d1f] tracking-tight">{selectedProduct.name}</h2>
-                    <p className="text-[13px] text-[#6e6e73] mt-1">{officialOnly ? '原廠參考售價' : `${evidenceLabel} · 原廠參考售價`}</p>
+                    <p className="text-[13px] text-[#6e6e73] mt-1">{launchReferenceOnly ? '參考行情' : `${evidenceLabel} · 原廠參考售價`}</p>
                   </div>
                 </div>
 
@@ -887,7 +882,7 @@ export default function QueryPage() {
                   </div>
                 )}
 
-                {!officialOnly && macConfig && macEstimate ? (
+                {!launchReferenceOnly && macConfig && macEstimate ? (
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white space-y-5">
                     <div className="flex items-start justify-between gap-4">
                       <div>
@@ -981,10 +976,11 @@ export default function QueryPage() {
                   </div>
                 )}
 
-                {officialOnly ? (
+                {launchReferenceOnly ? (
                   <div className="bg-[#f5f5f7] rounded-2xl p-4">
-                    <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">原廠參考售價</p>
-                    <p className="text-[22px] font-semibold text-[#1d1d1f]">{formatMoney(retail)}</p>
+                    <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">參考行情</p>
+                    <p className="text-[22px] font-semibold text-[#1d1d1f]">{formatMoney(avgValue)}</p>
+                    <p className="text-[12px] text-[#6e6e73] mt-1">上市價 {formatMoney(launchReferencePrice)}{launchReferenceDrop != null && ` · 參考跌幅 ${launchReferenceDrop}%`}</p>
                     {selectedProduct.specLabel && <p className="text-[12px] text-[#6e6e73] mt-1">{selectedProduct.specLabel}</p>}
                   </div>
                 ) : (<>

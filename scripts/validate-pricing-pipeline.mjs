@@ -118,6 +118,13 @@ for (const [id, prices] of Object.entries(novemberReleases)) {
   assert.deepEqual(JSON.parse(JSON.stringify(product.launchPrice)), prices)
 }
 assert(november.get('imac-m6-12c').marketAvg['16G/256G'] > november.get('imac-m6-10c').marketAvg['16G/256G'])
+const december = evaluate('2026-12-04T12:00:00+08:00')
+for (const [id, storage] of [['macbook-pro-14-m6', '16G/1T'], ['imac-m6-10c', '16G/256G']]) {
+  const earlier = november.get(id)
+  const later = december.find(product => product.id === id)
+  assert(earlier.marketAvg[storage] < earlier.launchPrice[storage], `${id}: estimate must be below launch price`)
+  assert(later.marketAvg[storage] < earlier.marketAvg[storage], `${id}: estimate must decline with launch age`)
+}
 for (const storage of ['128G', '256G', '512G']) {
   assert(november.get('ipad-mini-a20-pro-cellular').marketAvg[storage] > november.get('ipad-mini-a20-pro-wifi').marketAvg[storage])
 }

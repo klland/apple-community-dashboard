@@ -44,9 +44,7 @@ const PRODUCT_CATALOG = [
   ...november2026Releases.map(product => ({
     ...product,
     basePrice: { ...product.launchPrice },
-    marketAvg: Object.fromEntries(Object.entries(product.launchPrice).map(
-      ([storage, price]) => [storage, Math.round(price * 0.9 / 100) * 100],
-    )),
+    marketAvg: {},
     referenceStatus: 'new_product_estimate',
     tradeInPrice: null,
   })),
@@ -1944,6 +1942,36 @@ function maxDiscountForLatestProduct(monthsOld, highSpec) {
   const tier = MAX_DISCOUNT_TIERS.find(item => monthsOld <= item.months)
   if (!tier) return null
   return highSpec ? tier.highSpec : tier.standard
+}
+
+function launchAgeDiscount(monthsOld, highSpec) {
+  const key = highSpec ? 'highSpec' : 'standard'
+  let previousMonth = 0
+  let previousRate = 0
+  for (const tier of MAX_DISCOUNT_TIERS) {
+    if (monthsOld <= tier.months) {
+      const share = (monthsOld - previousMonth) / (tier.months - previousMonth)
+      return previousRate + share * (tier[key] - previousRate)
+    }
+    previousMonth = tier.months
+    previousRate = tier[key]
+  }
+  return previousRate
+}
+
+for (const product of APPLE_PRODUCTS) {
+  if (product.referenceStatus !== 'new_product_estimate') continue
+  const monthsOld = monthsSinceLaunch(product.launchDate)
+  for (const storage of product.storages) {
+    const launch = product.launchPrice?.[storage]
+    if (!launch) continue
+    if (product.category === 'iPhone') {
+      product.marketAvg[storage] = estimateIphoneDepreciation(product, launch, monthsOld)
+    } else if (product.marketAvg[storage] == null) {
+      const rate = launchAgeDiscount(monthsOld, isHighSpecVariant(product, storage))
+      product.marketAvg[storage] = Math.min(launch, Math.round(launch * (1 - rate) / 100) * 100)
+    }
+  }
 }
 
 function enforceLatestProductDiscountFloors(products) {
