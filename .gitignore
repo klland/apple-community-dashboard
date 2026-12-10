@@ -24,3 +24,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Internal review snapshot; review commercial data permissions before public release.
+src/data/publicPriceSnapshot.json

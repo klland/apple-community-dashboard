@@ -12,6 +12,7 @@ import { Smartphone, Laptop, Tablet, Watch, Headphones, Monitor, Grid2x2, Packag
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getMarketPrice, trackSearchEvent } from '../lib/supabase'
 import { quantile } from '../lib/marketEvidence'
+import PriceEvidencePanel from '../components/PriceEvidencePanel'
 
 const CATEGORY_ICONS = {
   '全部': Grid2x2,
@@ -485,9 +486,7 @@ export default function QueryPage() {
   const [selectedProduct, setSelectedProduct] = useState(initialProduct)
   const [selectedStorage, setSelectedStorage] = useState(initialProduct?.storages[0] ?? '')
   const [selectedMacSpec, setSelectedMacSpec] = useState(null)
-  const [liveAvg, setLiveAvg] = useState(null)   // null = 尚未載入, false = 無資料
-  const [liveDailyPrices, setLiveDailyPrices] = useState([])
-  const [avgLoading, setAvgLoading] = useState(false)
+  const [marketResult, setMarketResult] = useState(null)
 
   const filtered = useMemo(() => {
     return APPLE_PRODUCTS.filter(p => {
@@ -520,8 +519,6 @@ export default function QueryPage() {
     if (filtered.length === 0) {
       setSelectedProduct(null)
       setSelectedStorage('')
-      setLiveAvg(null)
-      setLiveDailyPrices([])
       return
     }
 
@@ -529,8 +526,6 @@ export default function QueryPage() {
       const nextProduct = filtered[0]
       setSelectedProduct(nextProduct)
       setSelectedStorage(nextProduct.storages[0])
-      setLiveAvg(null)
-      setLiveDailyPrices([])
     }
   }, [filtered, selectedProduct])
 
@@ -542,8 +537,6 @@ export default function QueryPage() {
 
     setSelectedStorage(macConfig.baseStorage)
     setSelectedMacSpec(getDefaultMacSpec(macConfig))
-    setLiveAvg(null)
-    setLiveDailyPrices([])
   }, [macConfig])
 
   function selectProduct(product) {
@@ -552,8 +545,6 @@ export default function QueryPage() {
     const config = getMacSpecConfig(product.id)
     setSelectedStorage(config?.baseStorage ?? product.storages[0])
     setSelectedMacSpec(config ? getDefaultMacSpec(config) : null)
-    setLiveAvg(null)
-    setLiveDailyPrices([])
     // 手機版：選完產品自動捲到詳情區
     if (window.innerWidth < 1024) {
       setTimeout(() => {
@@ -567,7 +558,6 @@ export default function QueryPage() {
       void trackSearchEvent({ eventType: 'storage_select', product: selectedProduct, storage })
     }
     setSelectedStorage(storage)
-    setLiveAvg(null)
   }
 
   function changeMacSpec(key, value) {
@@ -578,46 +568,34 @@ export default function QueryPage() {
     }))
   }
 
-  // 每次型號或容量改變時，從 Supabase 撈最新均價
+  const modelName = selectedProduct?.name
+  const marketKey = modelName && selectedStorage ? JSON.stringify([modelName, selectedStorage]) : null
+  const liveAvg = marketResult?.key === marketKey ? marketResult.value : null
+  const liveDailyPrices = liveAvg?.reportRows ?? []
+  const avgLoading = Boolean(marketKey && marketResult?.key !== marketKey)
   useEffect(() => {
-    if (!selectedProduct || !selectedStorage) return
+    if (!marketKey) return
     let cancelled = false
-    const loadingId = setTimeout(() => {
-      if (!cancelled) setAvgLoading(true)
-    }, 0)
-    getMarketPrice(selectedProduct.name, selectedStorage).then(result => {
-      if (cancelled) return
-      // Only reviewed independent evidence can replace the model estimate.
-      setLiveAvg(result)
-      setLiveDailyPrices(result.reportRows)
-      setAvgLoading(false)
+    getMarketPrice(modelName, selectedStorage).then(value => {
+      if (!cancelled) setMarketResult({ key: marketKey, value })
     }).catch(() => {
-      if (cancelled) return
-      setLiveAvg(false)
-      setLiveDailyPrices([])
-      setAvgLoading(false)
+      if (!cancelled) setMarketResult({ key: marketKey, value: false })
     })
-    return () => {
-      cancelled = true
-      clearTimeout(loadingId)
-    }
-  }, [selectedProduct, selectedStorage])
+    return () => { cancelled = true }
+  }, [marketKey, modelName, selectedStorage])
 
-  // loading 中沿用 mockData，載入完才切換（避免數字閃跳）。
-  // 真實成交優先於模型預設；新品通路最低價只作為二手價的單向上限。
   const adjustedReference = selectedProduct && selectedStorage
     ? selectedProduct.marketAvg[selectedStorage]
     : null
   const marketCeiling = selectedProduct && selectedStorage
     ? getMarketCeiling(selectedProduct, selectedStorage)
     : null
-  const hasConfirmedPrice = !avgLoading && liveAvg?.basis === 'confirmed_sales' && liveAvg.avg != null
+  const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
+  const hasConfirmedPrice = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales'
   const avgRaw = selectedProduct && selectedStorage
-    ? capToMarketCeiling(liveAvg?.avg != null && !avgLoading
-        ? liveAvg.avg
-        : adjustedReference, hasConfirmedPrice ? null : marketCeiling)
+    ? isLiveMarketPrice ? liveAvg.avg : capToMarketCeiling(adjustedReference, marketCeiling)
     : null
-  const avgValue = avgRaw == null || hasConfirmedPrice ? avgRaw : Math.round(avgRaw / 100) * 100
+  const avgValue = avgRaw == null || isLiveMarketPrice ? avgRaw : Math.round(avgRaw / 100) * 100
   const retail = selectedProduct && selectedStorage ? getOfficialPrice(selectedProduct, selectedStorage) : null
   const normalizedMacSpec = macConfig && selectedMacSpec
     ? normalizeMacSpec(macConfig, selectedMacSpec)
@@ -633,16 +611,15 @@ export default function QueryPage() {
   const displayAvgValue = hasConfirmedPrice && !macEstimate?.marketAddOn
     ? avgValue : macEstimate?.estimatedMarket ?? avgValue
   const displayRetail = macEstimate?.estimatedRetail ?? retail
-  const lowLiquidityIphone = isLowLiquidityIphone(selectedProduct, displayAvgValue)
+  const lowLiquidityIphone = !isLiveMarketPrice && isLowLiquidityIphone(selectedProduct, displayAvgValue)
   const lowLiquidityRange = lowLiquidityIphone ? getLowLiquidityRange(displayAvgValue) : null
-  const isLiveMarketPrice = Boolean(liveAvg?.avg != null && !avgLoading)
   const launchReferencePrice = selectedProduct && selectedStorage ? getLaunchPrice(selectedProduct, selectedStorage) : null
   const discount = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn
     && !lowLiquidityIphone && liveAvg.avg > 0 && liveAvg.avg < retail
     ? Math.round((1 - liveAvg.avg / retail) * 100) : null
   const evidenceLabel = macEstimate?.marketAddOn > 0 ? '規格加值估價' : isLiveMarketPrice
     ? liveAvg.basis === 'confirmed_sales' ? '已審核成交行情' : '近期刊登行情'
-    : '參考行情'
+    : '模型估價（非成交）'
   const monthsOld = getMonthsOld(selectedProduct)
   const reportedPriceTrend = buildReportedPriceTrend(liveDailyPrices)
   const hasReportedTrend = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn && reportedPriceTrend.length >= 2
@@ -658,10 +635,9 @@ export default function QueryPage() {
   const selectedSpecCeiling = macEstimate?.rows.length ? null : marketCeiling
   const trialCap = Math.min(displayRetail ?? Infinity, selectedSpecCeiling ?? Infinity, macEstimate?.newProductGuardrail ?? Infinity)
   const adviceCeiling = Number.isFinite(trialCap) ? trialCap : null
-  const rangeCeiling = hasConfirmedPrice ? null : marketCeiling
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
-    low: capToMarketCeiling(empiricalRange.low, rangeCeiling), target: displayAvgValue,
-    high: capToMarketCeiling(empiricalRange.high, rangeCeiling), isWatch: selectedProduct.category === 'Apple Watch', observed: true,
+    low: empiricalRange.low, target: displayAvgValue,
+    high: empiricalRange.high, isWatch: selectedProduct.category === 'Apple Watch', observed: true,
   } : getPriceBand(selectedProduct, displayAvgValue, adviceCeiling)
   const categoryProducts = selectedProduct
     ? APPLE_PRODUCTS.filter(p => p.category === selectedProduct.category)
@@ -748,7 +724,7 @@ export default function QueryPage() {
             </div>
             <div className="bg-white rounded-2xl p-3 border border-[rgba(0,0,0,0.06)]">
               <p className="text-[11px] text-[#6e6e73]">資料來源</p>
-              <p className="text-[20px] font-semibold text-[#1d1d1f]">社團</p>
+              <p className="text-[20px] font-semibold text-[#1d1d1f]">分開標示</p>
             </div>
           </div>
         </div>
@@ -944,7 +920,7 @@ export default function QueryPage() {
                 <div className={`grid grid-cols-1 gap-3 ${lowLiquidityIphone || discount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                   <div className="bg-[#f5f5f7] rounded-2xl p-4">
                     <div className="text-[11px] text-[#6e6e73] mb-1 font-medium flex items-center gap-1">
-                      {lowLiquidityIphone ? '低流動性區間' : `${evidenceLabel}${isLiveMarketPrice ? `（${liveAvg.count} 個來源）` : ''}`}
+                      {lowLiquidityIphone ? '低流動性區間' : `${evidenceLabel}${isLiveMarketPrice ? `（${liveAvg.count} 筆獨立樣本）` : ''}`}
                       {!isLiveMarketPrice && !lowLiquidityIphone && !macEstimate && (
                         <details className="relative">
                           <summary aria-label="價格資料依據" title="價格資料依據" className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -959,7 +935,7 @@ export default function QueryPage() {
                     {avgLoading
                       ? <p className="text-[18px] font-semibold text-[#6e6e73] tracking-tight">載入中…</p>
                       : <p className="text-[22px] font-semibold text-[#1d1d1f] tracking-tight">
-                          {formatMarketValue(selectedProduct, displayAvgValue)}
+                          {lowLiquidityIphone ? formatMarketValue(selectedProduct, displayAvgValue) : formatMoney(displayAvgValue)}
                         </p>
                     }
                     {!avgLoading && lowLiquidityIphone && (
@@ -977,7 +953,7 @@ export default function QueryPage() {
                     <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">{lowLiquidityIphone ? '市場狀態' : '參考折扣'}</p>
                     <p className="text-[22px] font-semibold text-[#0071e3] tracking-tight">{lowLiquidityIphone ? '低流動性' : discount != null ? `${discount}% off` : '—'}</p>
                   </div>}
-                  <a href="https://www.apple.com/tw/trade-in/" target="_blank" rel="noreferrer"
+                  <a href="https://www.apple.com/tw/shop/trade-in/" target="_blank" rel="noreferrer"
                     className="bg-[#fce4ec] rounded-2xl p-4 flex flex-col justify-between hover:opacity-80 transition-opacity">
                     <div>
                       <p className="text-[11px] text-[#6e6e73] mb-1 font-medium">官方回收估價</p>
@@ -995,6 +971,9 @@ export default function QueryPage() {
                     </p>
                   </div>
                 )}
+
+                <PriceEvidencePanel product={selectedProduct} storage={selectedStorage}
+                  evidence={liveAvg} loading={avgLoading} specAdjusted={macEstimate?.marketAddOn > 0} />
 
                 {/* Charts */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

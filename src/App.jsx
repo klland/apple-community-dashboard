@@ -5,6 +5,7 @@ import ReportPage from './pages/ReportPage'
 import PostPage from './pages/PostPage'
 import ComparePage from './pages/ComparePage'
 import AdminPage from './pages/AdminPage'
+import { supabase } from './lib/supabase'
 
 function AppRoutes() {
   const { pathname } = useLocation()
@@ -13,13 +14,14 @@ function AppRoutes() {
   if (isAdmin) {
     return (
       <Routes>
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin" element={supabase ? <AdminPage /> : <p className="p-6">此預覽未連接後台資料庫。</p>} />
       </Routes>
     )
   }
 
   return (
     <Layout>
+      {!supabase && <p role="status" className="bg-[#eef6fd] px-4 py-2 text-center text-sm text-[#164776]">預覽版：未連接正式成交資料庫，不會送出回報或寫入資料。</p>}
       <Routes>
         <Route path="/" element={<QueryPage />} />
         <Route path="/report" element={<ReportPage />} />
