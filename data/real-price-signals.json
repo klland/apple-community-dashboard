@@ -1,0 +1,237 @@
+{
+  "meta": {
+    "source": "Facebook 社團「蘋果Apple iPhone.Mac.ipad.Apple watch.Tv 新/二手交流拍賣」2026-12-10 當日賣家開價聚合（中位數；非成交價）",
+    "updatedAt": "2026-12-10"
+  },
+  "products": {
+    "iphone-11": {
+      "128G": {
+        "median": 3500,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      },
+      "64G": {
+        "median": 3000,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-12": {
+      "128G": {
+        "median": 5200,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-13": {
+      "128G": {
+        "median": 5500,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-13-pro": {
+      "128G": {
+        "median": 8000,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 7400,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-13-pro-max": {
+      "128G": {
+        "median": 9800,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 9000,
+        "count": 4,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-14": {
+      "128G": {
+        "median": 8000,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-14-pro": {
+      "128G": {
+        "median": 10800,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 13000,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      },
+      "512G": {
+        "median": 12800,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-14-pro-max": {
+      "128G": {
+        "median": 12000,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 15500,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-15": {
+      "128G": {
+        "median": 10500,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 12300,
+        "count": 4,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-15-plus": {
+      "128G": {
+        "median": 12500,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 16900,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-15-pro": {
+      "128G": {
+        "median": 14000,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 15000,
+        "count": 10,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-15-pro-max": {
+      "256G": {
+        "median": 18800,
+        "count": 9,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-16": {
+      "128G": {
+        "median": 17000,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-16-plus": {
+      "128G": {
+        "median": 16500,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-16-pro": {
+      "128G": {
+        "median": 17500,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 20800,
+        "count": 10,
+        "updatedAt": "2026-12-10"
+      },
+      "512G": {
+        "median": 23500,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-16-pro-max": {
+      "1T": {
+        "median": 37700,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      },
+      "256G": {
+        "median": 25200,
+        "count": 14,
+        "updatedAt": "2026-12-10"
+      },
+      "512G": {
+        "median": 26400,
+        "count": 4,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-17": {
+      "256G": {
+        "median": 25900,
+        "count": 6,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-17-pro": {
+      "256G": {
+        "median": 28000,
+        "count": 13,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-17-pro-max": {
+      "256G": {
+        "median": 32000,
+        "count": 5,
+        "updatedAt": "2026-12-10"
+      },
+      "512G": {
+        "median": 37200,
+        "count": 2,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-18-pro": {
+      "256G": {
+        "median": 38500,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-18-pro-max": {
+      "256G": {
+        "median": 45300,
+        "count": 7,
+        "updatedAt": "2026-12-10"
+      },
+      "512G": {
+        "median": 52000,
+        "count": 3,
+        "updatedAt": "2026-12-10"
+      }
+    },
+    "iphone-duo": {
+      "256G": {
+        "median": 65000,
+        "count": 4,
+        "updatedAt": "2026-12-10"
+      }
+    }
+  }
+}
