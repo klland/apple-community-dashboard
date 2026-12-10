@@ -4,11 +4,7 @@ import { analyzeMarketEvidence } from './marketEvidence'
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-export const supabase = SUPABASE_URL && SUPABASE_ANON_KEY ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
-
-function requireDatabase() {
-  if (!supabase) throw new Error('此預覽未連接成交資料庫')
-}
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
 const SEARCH_VISITOR_KEY = 'market_search_visitor_id'
 const SEARCH_EVENT_KEYS = 'market_search_event_keys'
@@ -42,7 +38,6 @@ export async function trackSearchEvent({
   storage = '',
   resultCount = null,
 }) {
-  if (!supabase) return
   const normalizedQuery = query.trim().slice(0, 80)
   if (eventType === 'search' && normalizedQuery.length < 2) return
 
@@ -65,7 +60,6 @@ export async function trackSearchEvent({
 }
 
 export async function getPopularSearches(days = 30, limit = 8) {
-  if (!supabase) return []
   const { data, error } = await supabase.rpc('get_popular_searches', {
     p_days: days,
     p_limit: limit,
@@ -75,7 +69,6 @@ export async function getPopularSearches(days = 30, limit = 8) {
 }
 
 export async function getSearchAnalytics(days = 30) {
-  if (!supabase) return null
   const { data, error } = await supabase.rpc('get_search_analytics', { p_days: days })
   if (error || !data) return null
   return data
@@ -100,7 +93,6 @@ function checkRateLimit() {
 
 // 送出交易資料
 export async function submitTransaction(data) {
-  requireDatabase()
   assertReportNotDuplicated(data)
   checkRateLimit()
   let { error } = data.source === 'report'
@@ -148,7 +140,6 @@ function rememberSubmittedReport(data) {
 
 // One snapshot supplies the price, sample range and history; sources never mix.
 export async function getMarketPrice(model, storage) {
-  requireDatabase()
   let rows = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
@@ -166,7 +157,6 @@ export async function getMarketPrice(model, storage) {
 }
 
 export async function reviewTransactionPrice(id, status, identity, note) {
-  requireDatabase()
   const { error } = await supabase.rpc('review_transaction_price', {
     p_id: id, p_status: status, p_identity: identity, p_note: note,
   })
@@ -175,14 +165,12 @@ export async function reviewTransactionPrice(id, status, identity, note) {
 
 // 送出錯誤回報
 export async function submitReport(data) {
-  requireDatabase()
   const { error } = await supabase.from('reports').insert([data])
   if (error) throw error
 }
 
 // 取得所有錯誤回報（後台用）
 export async function getReports() {
-  requireDatabase()
   const { data, error } = await supabase
     .from('reports')
     .select('*')
@@ -193,7 +181,6 @@ export async function getReports() {
 
 // 更新回報狀態
 export async function updateReportStatus(id, resolved) {
-  requireDatabase()
   const { error } = await supabase
     .from('reports')
     .update({ resolved })
@@ -203,7 +190,6 @@ export async function updateReportStatus(id, resolved) {
 
 // 刪除回報
 export async function deleteReport(id) {
-  requireDatabase()
   const { error } = await supabase.from('reports').delete().eq('id', id)
   if (error) throw error
 }
