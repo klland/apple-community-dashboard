@@ -1044,7 +1044,7 @@ export default function QueryPage() {
                     <div className="flex items-center justify-between mb-4">
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{showReportedTrend ? '成交歷史中位數' : '上市至今折舊曲線'}</p>
-                        <p className="text-[13px] text-[#6e6e73] mt-1">{showReportedTrend ? '依回報日期整理，非連續每日報價' : '模型試算，非真實歷史成交'}</p>
+                        {showReportedTrend && <p className="text-[13px] text-[#6e6e73] mt-1">依回報日期整理，非連續每日報價</p>}
                       </div>
                       <TrendingDown size={18} className="text-[#ff3b30]" />
                     </div>
@@ -1100,9 +1100,9 @@ export default function QueryPage() {
                     <div className="flex items-center justify-between mb-5">
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{priceBand.observed ? `${evidenceLabel}樣本區間（P10–P90）` : '議價試算區間'}</p>
-                        <p className="text-[13px] text-[#6e6e73] mt-1">
-                          {priceBand.observed ? '來自正常無拆修樣本；不代表所有機況' : priceBand.asking ? `依社團開價樣本 n=${priceBand.sampleCount} 估算，開價非成交價` : '依機況估算的範圍，非實測成交分布'}
-                        </p>
+                        {(priceBand.observed || priceBand.asking) && <p className="text-[13px] text-[#6e6e73] mt-1">
+                          {priceBand.observed ? '來自正常無拆修樣本；不代表所有機況' : `依社團開價樣本 n=${priceBand.sampleCount} 估算，開價非成交價`}
+                        </p>}
                       </div>
                       <CircleDollarSign size={18} className="text-[#34c759]" />
                     </div>
@@ -1112,7 +1112,7 @@ export default function QueryPage() {
                     </div>
                     <div className="grid grid-cols-3 gap-3 mt-4">
                       <div>
-                        <p className="text-[11px] text-[#6e6e73]">{priceBand.observed ? '樣本低位' : '較低試算'}</p>
+                        <p className="text-[11px] text-[#6e6e73]">{priceBand.observed ? '樣本低位' : '機況差'}</p>
                         <p className="text-[15px] font-semibold text-[#34c759]">{formatMoney(priceBand.low)}</p>
                       </div>
                       <div className="text-center">
@@ -1120,7 +1120,7 @@ export default function QueryPage() {
                         <p className="text-[15px] font-semibold text-[#1d1d1f]">{formatMoney(priceBand.target)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[11px] text-[#6e6e73]">{priceBand.observed ? '樣本高位' : '較高試算'}</p>
+                        <p className="text-[11px] text-[#6e6e73]">{priceBand.observed ? '樣本高位' : '機況佳'}</p>
                         <p className="text-[15px] font-semibold text-[#ff9500]">{formatMoney(priceBand.high)}</p>
                       </div>
                     </div>
