@@ -1100,8 +1100,8 @@ export default function QueryPage() {
                     <div className="flex items-center justify-between mb-5">
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{priceBand.observed ? `${evidenceLabel}樣本區間（P10–P90）` : '議價試算區間'}</p>
-                        {(priceBand.observed || priceBand.asking) && <p className="text-[13px] text-[#6e6e73] mt-1">
-                          {priceBand.observed ? '來自正常無拆修樣本；不代表所有機況' : `依社團開價樣本 n=${priceBand.sampleCount} 估算，開價非成交價`}
+                        {priceBand.observed && <p className="text-[13px] text-[#6e6e73] mt-1">
+                          來自正常無拆修樣本；不代表所有機況
                         </p>}
                       </div>
                       <CircleDollarSign size={18} className="text-[#34c759]" />
