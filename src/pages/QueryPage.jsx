@@ -12,6 +12,7 @@ import { Smartphone, Laptop, Tablet, Watch, Headphones, Monitor, Grid2x2, Packag
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getMarketPrice, trackSearchEvent } from '../lib/supabase'
 import { quantile } from '../lib/marketEvidence'
+import askingPercentiles from '../data/askingPercentiles.json'
 import './queryCompact.css'
 
 const CATEGORY_ICONS = {
@@ -138,10 +139,27 @@ function capToMarketCeiling(value, ceiling) {
   return ceiling ? Math.min(value, ceiling) : value
 }
 
-function getPriceBand(product, avgValue, ceiling) {
+function getPriceBand(product, avgValue, ceiling, storage) {
   if (!avgValue) return null
   const category = product?.category
   const isWatch = category === 'Apple Watch'
+  const asking = product?.id && storage ? askingPercentiles.products?.[product.id]?.[storage] : null
+  if (asking?.n >= (askingPercentiles.meta?.minSamples ?? 20)) {
+    const target = capToMarketCeiling(avgValue, ceiling)
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
+    return {
+      // Seller asking prices are not transaction prices: P75 is the asking
+      // upper edge, P25 is discounted for negotiation. Both are clamped
+      // relative to the reference estimate so sparse or shifted samples
+      // cannot produce an implausibly wide or inverted band.
+      low: Math.round(clamp(asking.p25 * 0.93, target * 0.82, target * 0.94) / 100) * 100,
+      target,
+      high: capToMarketCeiling(Math.round(clamp(asking.p75, target * 1.04, target * 1.15) / 100) * 100, ceiling),
+      isWatch,
+      asking: true,
+      sampleCount: asking.n,
+    }
+  }
   const multipliers = {
     iPhone: { low: 0.86, high: 1.13 },
     MacBook: { low: 0.86, high: 1.12 },
@@ -658,7 +676,7 @@ export default function QueryPage() {
   const priceBand = lowLiquidityIphone ? null : empiricalRange ? {
     low: capToMarketCeiling(empiricalRange.low, rangeCeiling), target: displayAvgValue,
     high: capToMarketCeiling(empiricalRange.high, rangeCeiling), isWatch: selectedProduct.category === 'Apple Watch', observed: true,
-  } : getPriceBand(selectedProduct, displayAvgValue, adviceCeiling)
+  } : getPriceBand(selectedProduct, displayAvgValue, adviceCeiling, selectedStorage)
   const categoryProducts = selectedProduct
     ? APPLE_PRODUCTS.filter(p => p.category === selectedProduct.category)
     : []
@@ -1083,7 +1101,7 @@ export default function QueryPage() {
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{priceBand.observed ? `${evidenceLabel}樣本區間（P10–P90）` : '議價試算區間'}</p>
                         <p className="text-[13px] text-[#6e6e73] mt-1">
-                          {priceBand.observed ? '來自正常無拆修樣本；不代表所有機況' : '依機況估算的範圍，非實測成交分布'}
+                          {priceBand.observed ? '來自正常無拆修樣本；不代表所有機況' : priceBand.asking ? `依社團開價樣本 n=${priceBand.sampleCount} 估算，開價非成交價` : '依機況估算的範圍，非實測成交分布'}
                         </p>
                       </div>
                       <CircleDollarSign size={18} className="text-[#34c759]" />
