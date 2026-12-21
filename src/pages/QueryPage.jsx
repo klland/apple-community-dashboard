@@ -8,10 +8,11 @@ import {
   isMacOptionDisabled,
   normalizeMacSpec,
 } from '../data/macSpecRules'
-import { Smartphone, Laptop, Tablet, Watch, Headphones, Monitor, Grid2x2, Package, TrendingDown, Activity, CircleDollarSign, Info } from 'lucide-react'
+import { Smartphone, Laptop, Tablet, Watch, Headphones, Monitor, Grid2x2, Package, TrendingDown, Activity, CircleDollarSign, Info, ChevronDown } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getMarketPrice, trackSearchEvent } from '../lib/supabase'
 import { quantile } from '../lib/marketEvidence'
+import './queryCompact.css'
 
 const CATEGORY_ICONS = {
   '全部': Grid2x2,
@@ -487,6 +488,7 @@ export default function QueryPage() {
   const [selectedMacSpec, setSelectedMacSpec] = useState(null)
   const [liveAvg, setLiveAvg] = useState(null)   // null = 尚未載入, false = 無資料
   const [liveDailyPrices, setLiveDailyPrices] = useState([])
+  const [showMobileCharts, setShowMobileCharts] = useState(false)
   const [avgLoading, setAvgLoading] = useState(false)
 
   const filtered = useMemo(() => {
@@ -554,12 +556,6 @@ export default function QueryPage() {
     setSelectedMacSpec(config ? getDefaultMacSpec(config) : null)
     setLiveAvg(null)
     setLiveDailyPrices([])
-    // 手機版：選完產品自動捲到詳情區
-    if (window.innerWidth < 1024) {
-      setTimeout(() => {
-        document.getElementById('product-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 100)
-    }
   }
 
   function changeStorage(storage) {
@@ -678,11 +674,11 @@ export default function QueryPage() {
     : []
 
   return (
-    <div>
+    <div className="compact-query">
       {/* Hero */}
-      <section className="bg-[#f5f5f7] pt-16 pb-14 text-center">
+      <section className="query-search bg-[#f5f5f7] pt-16 pb-14 text-center">
         <div className="max-w-[980px] mx-auto px-5">
-          <div className="flex items-center justify-center gap-4 mb-6">
+          <div className="query-decoration flex items-center justify-center gap-4 mb-6">
             {[Laptop, Smartphone, Watch, Tablet, Headphones].map((Icon, idx) => (
               <div key={idx} className="w-10 h-10 rounded-2xl bg-white border border-[rgba(0,0,0,0.06)] flex items-center justify-center shadow-sm">
                 <Icon size={20} strokeWidth={1.8} className="text-[#6e6e73]" />
@@ -692,22 +688,23 @@ export default function QueryPage() {
           <h1 className="text-[48px] font-semibold text-[#1d1d1f] leading-tight tracking-tight mb-3">
             二手行情，一查就知
           </h1>
-          <p className="text-[19px] text-[#6e6e73] mb-8 font-light">
+          <p className="query-decoration text-[19px] text-[#6e6e73] mb-8 font-light">
             查詢 Apple 二手參考行情與已確認成交
           </p>
-          <div className="flex gap-3 max-w-[560px] mx-auto mb-5">
+          <div className="query-input flex gap-3 max-w-[560px] mx-auto mb-5">
             <input
+              aria-label="搜尋產品型號"
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="搜尋型號，例如 iPhone 16 Pro"
               className="flex-1 px-5 py-3.5 rounded-2xl border border-[rgba(0,0,0,0.1)] text-[15px] focus:outline-none focus:border-[#0071e3] bg-white shadow-sm text-[#1d1d1f] placeholder-[#6e6e73] transition-colors"
             />
           </div>
-          <div className="flex gap-2 justify-center flex-wrap">
+          <div className="query-categories flex gap-2 justify-center flex-wrap">
             {CATEGORIES.map(cat => {
               const Icon = CATEGORY_ICONS[cat]
               return (
-                <button key={cat} onClick={() => setSelectedCategory(cat)}
+                <button key={cat} aria-pressed={selectedCategory === cat} onClick={() => setSelectedCategory(cat)}
                   className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[13px] font-medium transition-all duration-200 ${
                     selectedCategory === cat
                       ? 'bg-[#1d1d1f] text-white'
@@ -720,7 +717,7 @@ export default function QueryPage() {
             })}
           </div>
           {selectedCategory === 'iPhone' && (
-            <div className="mt-4 flex justify-center">
+            <div className="query-grouping mt-4 flex justify-center">
               <div className="inline-flex rounded-full bg-white border border-[rgba(0,0,0,0.1)] p-1 shadow-sm">
                 {[
                   { value: 'generation', label: '依世代' },
@@ -741,7 +738,7 @@ export default function QueryPage() {
               </div>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2 max-w-[560px] mx-auto mt-7 text-left">
+          <div className="query-decoration grid grid-cols-2 gap-2 max-w-[560px] mx-auto mt-7 text-left">
             <div className="bg-white rounded-2xl p-3 border border-[rgba(0,0,0,0.06)]">
               <p className="text-[11px] text-[#6e6e73]">收錄產品</p>
               <p className="text-[20px] font-semibold text-[#1d1d1f]">{APPLE_PRODUCTS.length}</p>
@@ -754,10 +751,26 @@ export default function QueryPage() {
         </div>
       </section>
 
-      <div className="max-w-[980px] mx-auto px-5 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="query-content max-w-[980px] mx-auto px-5 py-10">
+        <div className="query-grid grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:hidden min-w-0">
+              <label htmlFor="mobile-model" className="block mb-1 text-xs font-semibold text-[#6e6e73]">
+                產品型號 <span className="font-normal">· {productEntries.length} 項</span>
+              </label>
+              <select id="mobile-model" className="query-select" disabled={!productEntries.length}
+                value={productEntries.find(entry => isEntrySelected(entry, selectedProduct))?.key ?? ''}
+                onChange={e => {
+                  const entry = productEntries.find(item => item.key === e.target.value)
+                  if (entry) selectProduct(entry.type === 'product' ? entry.product : entry.variants[0])
+                }}>
+                {!productEntries.length && <option value="">找不到相關產品</option>}
+                {productEntries.map(entry => <option key={entry.key} value={entry.key}>
+                  {entry.type === 'product' ? entry.product.name : entry.name}
+                </option>)}
+              </select>
+            </div>
           {/* Product list */}
-          <div className="col-span-1 space-y-1.5 max-h-[40vh] lg:max-h-[72vh] overflow-y-auto pr-1">
+          <div className="query-product-list col-span-1 space-y-1.5 max-h-[40vh] lg:max-h-[72vh] overflow-y-auto pr-1">
             {filtered.length === 0 && (
               <p className="text-[13px] text-[#6e6e73] text-center py-8">找不到相關產品</p>
             )}
@@ -799,15 +812,15 @@ export default function QueryPage() {
           </div>
 
           {/* Detail panel */}
-          <div id="product-detail" className="col-span-2">
+          <div id="product-detail" className="query-detail col-span-2">
             {!selectedProduct ? (
               <div className="flex flex-col items-center justify-center h-64 text-[#6e6e73] text-[15px] gap-3">
                 <div className="text-4xl opacity-20">⌕</div>
                 <p>選擇左側產品查看行情</p>
               </div>
             ) : (
-              <div className="space-y-5">
-                <div className="bg-[#f5f5f7] rounded-[28px] p-5 border border-[rgba(0,0,0,0.05)] flex items-start gap-4">
+              <div className="query-sections space-y-5">
+                <div className="query-product-heading bg-[#f5f5f7] rounded-[28px] p-5 border border-[rgba(0,0,0,0.05)] flex items-start gap-4">
                   <div className="w-16 h-16 rounded-3xl bg-white border border-[rgba(0,0,0,0.06)] flex items-center justify-center shadow-sm shrink-0">
                     <ProductCategoryIcon category={selectedProduct.category} size={30} strokeWidth={1.7} className="text-[#1d1d1f]" />
                   </div>
@@ -817,7 +830,7 @@ export default function QueryPage() {
                       {monthsOld != null && <span className="text-[11px] px-2 py-0.5 rounded-full bg-white text-[#6e6e73] border border-[rgba(0,0,0,0.06)]">上市 {monthsOld} 個月</span>}
                     </div>
                     <h2 className="text-[28px] font-semibold text-[#1d1d1f] tracking-tight">{selectedProduct.name}</h2>
-                    <p className="text-[13px] text-[#6e6e73] mt-1">{evidenceLabel} · 原廠參考售價</p>
+                    <p className="query-decoration text-[13px] text-[#6e6e73] mt-1">{evidenceLabel} · 原廠參考售價</p>
                   </div>
                 </div>
 
@@ -826,7 +839,7 @@ export default function QueryPage() {
                     {selectedVariantGroup?.kind === 'ipad-air' && (
                       <p className="text-[11px] font-semibold text-[#6e6e73] mb-2">晶片／世代</p>
                     )}
-                    <div className="flex gap-2 flex-wrap">
+                    <div className="query-spec-controls flex gap-2 flex-wrap">
                       {selectedGroupVariants.map(product => (
                         <button
                           key={product.id}
@@ -845,7 +858,7 @@ export default function QueryPage() {
                 )}
 
                 {macConfig && macEstimate ? (
-                  <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white space-y-5">
+                  <div className="query-mac border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white space-y-5">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">Mac 規格估算</p>
@@ -857,11 +870,16 @@ export default function QueryPage() {
                       <span className="shrink-0 px-3 py-1 rounded-full bg-[#fff7e6] text-[#b36b00] text-[11px] font-semibold border border-[#ffe0a3]">估算</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="query-mac-controls grid grid-cols-1 sm:grid-cols-3 gap-4">
                       {macConfig.groups.map(group => (
                         <div key={group.key}>
-                          <p className="text-[11px] font-semibold text-[#6e6e73] mb-2">{group.label}</p>
-                          <div className="flex flex-wrap gap-2">
+                          <label htmlFor={`mobile-mac-${group.key}`} className="block text-[11px] font-semibold text-[#6e6e73] mb-2">{group.label}</label>
+                          <select id={`mobile-mac-${group.key}`} className="query-select lg:hidden"
+                            value={normalizedMacSpec?.[group.key]} onChange={e => changeMacSpec(group.key, e.target.value)}>
+                            {group.options.map(option => <option key={option.value} value={option.value}
+                              disabled={isMacOptionDisabled(macConfig, normalizedMacSpec, group.key, option.value)}>{option.label}</option>)}
+                          </select>
+                          <div className="query-mac-buttons flex flex-wrap gap-2">
                             {group.options.map(option => {
                               const disabled = isMacOptionDisabled(macConfig, normalizedMacSpec, group.key, option.value)
                               const active = normalizedMacSpec?.[group.key] === option.value
@@ -895,7 +913,7 @@ export default function QueryPage() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="query-mac-summary grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="rounded-xl bg-[#f5f5f7] p-3">
                         <p className="text-[11px] text-[#6e6e73]">基準行情</p>
                         <p className="text-[18px] font-semibold text-[#1d1d1f]">{formatMoney(macEstimate.baseMarket)}</p>
@@ -926,7 +944,7 @@ export default function QueryPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="flex gap-2 flex-wrap">
+                  <div className="query-spec-controls flex gap-2 flex-wrap">
                     {selectedProduct.storages.map(s => (
                       <button key={s} onClick={() => changeStorage(s)}
                         className={`px-4 py-1.5 rounded-full text-[13px] font-medium border transition-all duration-200 ${
@@ -941,7 +959,7 @@ export default function QueryPage() {
                 )}
 
                 {/* KPI cards */}
-                <div className={`grid grid-cols-1 gap-3 ${lowLiquidityIphone || discount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                <div className={`query-prices grid grid-cols-1 gap-3 ${lowLiquidityIphone || discount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                   <div className="bg-[#f5f5f7] rounded-2xl p-4">
                     <div className="text-[11px] text-[#6e6e73] mb-1 font-medium flex items-center gap-1">
                       {lowLiquidityIphone ? '低流動性區間' : `${evidenceLabel}${isLiveMarketPrice ? `（${liveAvg.count} 個來源）` : ''}`}
@@ -950,7 +968,7 @@ export default function QueryPage() {
                           <summary aria-label="價格資料依據" title="價格資料依據" className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                             <Info size={14} aria-hidden="true" />
                           </summary>
-                          <span className="absolute left-0 top-5 z-20 block w-[220px] max-w-[calc(100vw-64px)] rounded-md border border-[#d2d2d7] bg-white p-3 text-[12px] font-normal leading-relaxed shadow-sm">
+                          <span className="query-price-evidence absolute left-0 top-5 z-20 block w-[220px] max-w-[calc(100vw-64px)] rounded-md border border-[#d2d2d7] bg-white p-3 text-[12px] font-normal leading-relaxed shadow-sm">
                             依規格與市場資料估算，非已確認成交中位數。
                           </span>
                         </details>
@@ -997,7 +1015,13 @@ export default function QueryPage() {
                 )}
 
                 {/* Charts */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <button type="button" className="query-chart-toggle lg:hidden" aria-expanded={showMobileCharts}
+                  aria-controls="query-charts" onClick={() => setShowMobileCharts(open => !open)}>
+                  <TrendingDown size={16} aria-hidden="true" />
+                  折舊曲線與規格價差
+                  <ChevronDown size={16} aria-hidden="true" />
+                </button>
+                <div id="query-charts" data-mobile-open={showMobileCharts} className="query-charts grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-4">
                       <div>
@@ -1054,7 +1078,7 @@ export default function QueryPage() {
                 </div>
 
                 {priceBand && (
-                  <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
+                  <div className="query-price-band border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-5">
                       <div>
                         <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{priceBand.observed ? `${evidenceLabel}樣本區間（P10–P90）` : '議價試算區間'}</p>
@@ -1087,7 +1111,7 @@ export default function QueryPage() {
 
                 {/* 原廠開賣資訊 */}
                 {selectedProduct.launchDate && (
-                  <div className="bg-[#f5f5f7] rounded-2xl p-5">
+                  <div className="query-launch bg-[#f5f5f7] rounded-2xl p-5">
                     <p className="text-[11px] font-semibold text-[#6e6e73] mb-4 uppercase tracking-wider">原廠開賣資訊</p>
                     <div className="grid grid-cols-3 gap-4">
                       <div>
@@ -1129,7 +1153,7 @@ export default function QueryPage() {
                 )}
 
                 {/* 可選顏色 */}
-                <div>
+                <div className="query-colors">
                   <p className="text-[11px] font-semibold text-[#6e6e73] mb-3 uppercase tracking-wider">可選顏色</p>
                   <div className="flex flex-wrap gap-2">
                     {selectedProduct.colors.map(color => (

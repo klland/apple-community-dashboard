@@ -5,7 +5,7 @@ import { APPLE_PRODUCTS } from '../data/mockData'
 
 const ISSUE_TYPES = ['價格有誤', '產品資訊錯誤', '回收價有誤', '產品不存在', '其他問題']
 
-export default function ReportIssueButton() {
+export default function ReportIssueButton({ inlineOnMobile = false }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ product: '', issueType: '', description: '' })
   const [loading, setLoading] = useState(false)
@@ -44,7 +44,7 @@ export default function ReportIssueButton() {
       {/* 浮動按鈕 */}
       <button
         onClick={() => { setOpen(true); reset() }}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-white border border-gray-200 text-gray-600 text-[13px] font-medium px-4 py-2.5 rounded-full shadow-lg hover:shadow-xl hover:border-gray-300 transition-all duration-200"
+        className={`${inlineOnMobile ? 'mx-3 mb-4 lg:fixed lg:bottom-6 lg:right-6 lg:m-0 lg:shadow-lg' : 'fixed bottom-6 right-6 shadow-lg'} z-40 flex items-center gap-2 bg-white border border-gray-200 text-gray-600 text-[13px] font-medium px-4 py-2.5 rounded-full hover:shadow-xl hover:border-gray-300 transition-all duration-200`}
       >
         <AlertCircle size={15} className="text-orange-400" />
         發現錯誤？
