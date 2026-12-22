@@ -13,6 +13,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Too
 import { getMarketPrice, trackSearchEvent } from '../lib/supabase'
 import { quantile } from '../lib/marketEvidence'
 import askingPercentiles from '../data/askingPercentiles.json'
+import historicalAskingSummary from '../data/historicalAskingSummary.json'
 import './queryCompact.css'
 
 const CATEGORY_ICONS = {
@@ -660,9 +661,19 @@ export default function QueryPage() {
   const monthsOld = getMonthsOld(selectedProduct)
   const reportedPriceTrend = buildReportedPriceTrend(liveDailyPrices)
   const hasReportedTrend = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn && reportedPriceTrend.length >= 2
+  const historicalAsking = selectedProduct?.id && selectedStorage
+    ? historicalAskingSummary.products?.[selectedProduct.id]?.[selectedStorage] : null
+  const historicalAskingTrend = (historicalAsking?.monthly ?? []).map(row => ({
+    label: `${Number(row.month.slice(5))}月`,
+    price: row.median,
+    sampleCount: row.n,
+  }))
+  const hasHistoricalAskingTrend = historicalAskingTrend.length >= 2
   const [trendView, setTrendView] = useState('depreciation')
   const showReportedTrend = hasReportedTrend && trendView === 'sales'
+  const showHistoricalAskingTrend = hasHistoricalAskingTrend && trendView === 'asking'
   const depreciationTrend = showReportedTrend ? reportedPriceTrend
+    : showHistoricalAskingTrend ? historicalAskingTrend
     : buildDepreciationTrend(selectedProduct, selectedStorage, displayAvgValue, {
         launchPrice: launchReferencePrice + (macEstimate?.estimatedRetail - retail || 0),
       })
@@ -1043,14 +1054,17 @@ export default function QueryPage() {
                   <div className="border border-[rgba(0,0,0,0.08)] rounded-2xl p-5 bg-white">
                     <div className="flex items-center justify-between mb-4">
                       <div>
-                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{showReportedTrend ? '成交歷史中位數' : '上市至今折舊曲線'}</p>
+                        <p className="text-[11px] font-semibold text-[#6e6e73] uppercase tracking-wider">{showReportedTrend ? '成交歷史中位數' : showHistoricalAskingTrend ? '歷史開價中位數' : '上市至今折舊曲線'}</p>
                         {showReportedTrend && <p className="text-[13px] text-[#6e6e73] mt-1">依回報日期整理，非連續每日報價</p>}
+                        {showHistoricalAskingTrend && <p className="text-[13px] text-[#6e6e73] mt-1">社團開價樣本 n={historicalAsking.n.toLocaleString()}，非成交價</p>}
                       </div>
                       <TrendingDown size={18} className="text-[#ff3b30]" />
                     </div>
-                    {hasReportedTrend && (
+                    {(hasReportedTrend || hasHistoricalAskingTrend) && (
                       <div className="flex flex-wrap gap-1 mb-3" role="group" aria-label="價格圖表">
-                        {[['depreciation', '折舊曲線'], ['sales', '成交歷史']].map(([view, label]) => (
+                        {[['depreciation', '折舊曲線'],
+                          ...(hasHistoricalAskingTrend ? [['asking', '歷史開價']] : []),
+                          ...(hasReportedTrend ? [['sales', '成交歷史']] : [])].map(([view, label]) => (
                           <button key={view} type="button" aria-pressed={trendView === view}
                             onClick={() => setTrendView(view)}
                             className={`px-3 py-1 rounded-md text-xs ${trendView === view ? 'bg-[#1d1d1f] text-white' : 'bg-[#f5f5f7] text-[#1d1d1f]'}`}>
@@ -1065,7 +1079,7 @@ export default function QueryPage() {
                           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                           <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} />
                           <YAxis tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} tickFormatter={v => `$${Math.round(v / 1000)}k`} width={42} />
-                          <Tooltip formatter={v => [formatMoney(v), showReportedTrend ? '成交中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
+                          <Tooltip formatter={v => [formatMoney(v), showReportedTrend ? '成交中位數' : showHistoricalAskingTrend ? '開價中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
                           <Line type="monotone" dataKey="price" stroke="#ff3b30" strokeWidth={2.5} dot={{ r: 3, fill: '#ff3b30' }} activeDot={{ r: 5 }} />
                         </LineChart>
                       </ResponsiveContainer>
