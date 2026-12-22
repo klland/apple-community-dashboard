@@ -198,3 +198,17 @@ export async function deleteReport(id) {
 export async function getDailyPrices(model, storage) {
   return (await getMarketPrice(model, storage)).reportRows
 }
+
+export async function getHistoricalAskingSummary(productId, storage) {
+  const { data, error } = await supabase.rpc('get_historical_asking_summary', {
+    p_product_id: productId, p_spec: storage,
+  })
+  if (error || !data?.length) return null
+  return {
+    n: Number(data[0].total_count),
+    monthly: data.map(row => ({
+      month: row.month, n: Number(row.sample_count),
+      median: Math.round(Number(row.median) / 100) * 100,
+    })),
+  }
+}

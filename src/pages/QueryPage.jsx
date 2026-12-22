@@ -10,7 +10,7 @@ import {
 } from '../data/macSpecRules'
 import { Smartphone, Laptop, Tablet, Watch, Headphones, Monitor, Grid2x2, Package, TrendingDown, Activity, CircleDollarSign, Info, ChevronDown } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { getMarketPrice, trackSearchEvent } from '../lib/supabase'
+import { getHistoricalAskingSummary, getMarketPrice, trackSearchEvent } from '../lib/supabase'
 import { quantile } from '../lib/marketEvidence'
 import askingPercentiles from '../data/askingPercentiles.json'
 import historicalAskingSummary from '../data/historicalAskingSummary.json'
@@ -509,6 +509,7 @@ export default function QueryPage() {
   const [liveDailyPrices, setLiveDailyPrices] = useState([])
   const [showMobileCharts, setShowMobileCharts] = useState(false)
   const [avgLoading, setAvgLoading] = useState(false)
+  const [liveHistoricalAsking, setLiveHistoricalAsking] = useState(null)
 
   const filtered = useMemo(() => {
     return APPLE_PRODUCTS.filter(p => {
@@ -593,6 +594,16 @@ export default function QueryPage() {
     }))
   }
 
+  useEffect(() => {
+    setLiveHistoricalAsking(null)
+    if (!selectedProduct?.id || !selectedStorage) return
+    let cancelled = false
+    getHistoricalAskingSummary(selectedProduct.id, selectedStorage)
+      .then(result => { if (!cancelled && result) setLiveHistoricalAsking(result) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [selectedProduct?.id, selectedStorage])
+
   // 每次型號或容量改變時，從 Supabase 撈最新均價
   useEffect(() => {
     if (!selectedProduct || !selectedStorage) return
@@ -661,8 +672,9 @@ export default function QueryPage() {
   const monthsOld = getMonthsOld(selectedProduct)
   const reportedPriceTrend = buildReportedPriceTrend(liveDailyPrices)
   const hasReportedTrend = isLiveMarketPrice && liveAvg.basis === 'confirmed_sales' && !macEstimate?.marketAddOn && reportedPriceTrend.length >= 2
-  const historicalAsking = selectedProduct?.id && selectedStorage
+  const staticHistoricalAsking = selectedProduct?.id && selectedStorage
     ? historicalAskingSummary.products?.[selectedProduct.id]?.[selectedStorage] : null
+  const historicalAsking = liveHistoricalAsking ?? staticHistoricalAsking
   const historicalAskingTrend = (historicalAsking?.monthly ?? []).map(row => ({
     label: `${Number(row.month.slice(5))}月`,
     price: row.median,
