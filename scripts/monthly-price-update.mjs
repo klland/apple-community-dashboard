@@ -158,6 +158,46 @@ function buildTodayContext() {
   }
 }
 
+// iPhone 折舊上限：原為前端 mockData.js 載入時靜默取 min，
+// 造成使用者確認價與網站顯示價不同。2026-12-23 起移到試算端，
+// proposal 產生時就套用，使用者確認的即最終顯示價。
+// 公式與前端 estimateIphoneDepreciation 相同，試算端為唯一來源。
+function firstYearIphoneDrop(productName) {
+  if (productName.includes('Pro Max')) return 13000
+  if (productName.includes('Pro')) return 11000
+  return 8000
+}
+
+function cumulativeIphoneDrop(monthsOld, firstYearDrop) {
+  const yearlyFactors = [1, 0.55, 0.35, 0.22, 0.14, 0.1]
+  let remainingMonths = monthsOld
+  let drop = 0
+  for (const factor of yearlyFactors) {
+    if (remainingMonths <= 0) break
+    const monthsInYear = Math.min(12, remainingMonths)
+    drop += firstYearDrop * factor * (monthsInYear / 12)
+    remainingMonths -= monthsInYear
+  }
+  if (remainingMonths > 0) {
+    drop += firstYearDrop * 0.08 * (remainingMonths / 12)
+  }
+  return drop
+}
+
+function estimateIphoneDepreciation(product, launch, now) {
+  const launched = new Date(`${product.launchDate}T00:00:00+08:00`)
+  const monthsOld = Math.max(0, (now - launched) / (1000 * 60 * 60 * 24 * 30.4375))
+  const firstYearDrop = product.name.startsWith('iPhone SE')
+    ? Math.min(8000, launch * 0.3)
+    : firstYearIphoneDrop(product.name)
+  const expectedDrop = cumulativeIphoneDrop(monthsOld, firstYearDrop)
+  return Math.round(Math.max(500, launch * 0.1, launch - expectedDrop) / 100) * 100
+}
+
+function toHundredFloor(price) {
+  return Math.floor(price / 100) * 100
+}
+
 function realSignalWeight(signal) {
   if (!signal || !signal.median || !signal.count) return 0
   const recencyDate = parseIsoDate(signal.updatedAt)
@@ -293,8 +333,24 @@ function main() {
         const w = realSignalWeight(signal)
         candidate = roundToHundred(candidate * (1 - w) + Number(signal.median) * w)
       }
-      candidate = Math.min(candidate, p.newProductPriceCeiling?.[storage] ?? Infinity,
-        p.referencePriceCeiling?.[storage] ?? Infinity)
+      // 以下上限原為前端靜默套用，現統一在 proposal 端套用，
+      // 前端不再改寫確認價（世代/容量順序防線除外）。
+      if (p.category === 'iPhone') {
+        const launch = p.launchPrice?.[storage] ?? p.basePrice?.[storage]
+        if (launch) {
+          candidate = Math.min(candidate, estimateIphoneDepreciation(p, launch, nowCtx.now))
+        }
+      }
+      const lowestNewPrice = p.newProductLowestPrice?.[storage]
+      if (Number.isFinite(lowestNewPrice)) {
+        // 二手均價上限：新品現金價的 88%（原前端 toSecondHandAverageCeiling）
+        candidate = Math.min(candidate, toHundredFloor(lowestNewPrice * 0.88))
+      } else {
+        candidate = Math.min(candidate, p.newProductPriceCeiling?.[storage] ?? Infinity)
+      }
+      if (Number.isFinite(p.referencePriceCeiling?.[storage])) {
+        candidate = Math.min(candidate, toHundredFloor(p.referencePriceCeiling[storage] * 0.97))
+      }
 
       if (!nextOverrides[p.id]) nextOverrides[p.id] = {}
       nextOverrides[p.id][storage] = candidate

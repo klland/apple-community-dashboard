@@ -2059,8 +2059,10 @@ function enforceNewerGenerationOrder(products) {
 
         const variant = comparableStorageKey(product, storage)
         const newerPrice = newerPriceByVariant.get(variant)
-        if (newerPrice != null && current > newerPrice) {
-          product.marketAvg[storage] = newerPrice
+        // 最後防線：舊款至少比新款便宜 100（與試算端 enforceMonotonic 一致）。
+        // 正常資料應由試算端先修好、不觸發這裡；觸發代表資料層有倒掛。
+        if (newerPrice != null && current > newerPrice - 100) {
+          product.marketAvg[storage] = Math.max(100, newerPrice - 100)
           product.generationOrderAdjusted = true
         }
 
@@ -2103,11 +2105,16 @@ export function estimateIphoneDepreciation(product, launch, monthsOld) {
   return Math.round(Math.max(500, launch * 0.1, launch - expectedDrop) / 100) * 100
 }
 
+// iPhone 折舊模型只用於沒有確認價的目錄估計。已確認的價格
+// （marketAdjustments override）不在前端改寫：折舊上限已移到
+// 試算腳本 monthly-price-update.mjs，proposal 顯示的即最終價，
+// 使用者確認什麼、網站就顯示什麼。
 for (const product of APPLE_PRODUCTS) {
   if (product.category !== 'iPhone' || !product.launchDate) continue
 
   const monthsOld = monthsSinceLaunch(product.launchDate)
   for (const storage of product.storages) {
+    if (Number.isFinite(marketAvgOverrides[product.id]?.[storage])) continue
     const launch = product.launchPrice?.[storage] ?? product.basePrice?.[storage]
     const current = product.marketAvg?.[storage]
     if (!launch || !current) continue
@@ -2188,8 +2195,11 @@ for (const product of APPLE_PRODUCTS) {
   product.newProductPriceCeiling = Object.fromEntries(
     Object.entries(lowestPrices).map(([storage, price]) => [storage, toSecondHandCeiling(price)])
   )
+  // 供試算腳本精確套用二手均價上限（proposal 端），前端不改確認價。
+  product.newProductLowestPrice = lowestPrices
 
   for (const [storage, lowestNewPrice] of Object.entries(lowestPrices)) {
+    if (Number.isFinite(marketAvgOverrides[product.id]?.[storage])) continue
     const current = product.marketAvg?.[storage]
     if (!current) continue
     product.marketAvg[storage] = Math.min(current, toSecondHandAverageCeiling(lowestNewPrice))
@@ -2215,18 +2225,26 @@ for (const product of APPLE_PRODUCTS) {
       referenceCeiling = toHundredFloor(lowerCeiling + (ceiling - lowerCeiling) * fraction)
     }
     product.referencePriceCeiling[storage] = referenceCeiling
-    product.marketAvg[storage] = Math.min(product.marketAvg[storage], toHundredFloor(referenceCeiling * 0.97))
+    // 確認價不由前端改寫；此上限由試算腳本在 proposal 端套用。
+    if (!Number.isFinite(marketAvgOverrides[product.id]?.[storage])) {
+      product.marketAvg[storage] = Math.min(product.marketAvg[storage], toHundredFloor(referenceCeiling * 0.97))
+    }
   }
 }
 
 enforceNewerGenerationOrder(APPLE_PRODUCTS)
 
-// A larger capacity cannot lower the baseline price for the same model.
+// 最後防線：同型號小容量至少比大容量便宜 100（與試算端
+// enforceMonotonic 一致）。正常資料不應觸發；觸發代表資料層倒掛。
 for (const product of APPLE_PRODUCTS) {
-  if (!['iPhone', 'iPad'].includes(product.category)) continue
   let nextPrice = Infinity
   for (const storage of [...product.storages].reverse()) {
-    product.marketAvg[storage] = Math.min(product.marketAvg[storage], nextPrice)
+    const current = product.marketAvg?.[storage]
+    if (!Number.isFinite(current)) continue
+    if (current > nextPrice - 100) {
+      product.marketAvg[storage] = Math.max(100, nextPrice - 100)
+      product.capacityOrderAdjusted = true
+    }
     nextPrice = product.marketAvg[storage]
   }
 }
