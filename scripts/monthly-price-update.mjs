@@ -169,6 +169,65 @@ function realSignalWeight(signal) {
   return 0.45 * freshness * volume
 }
 
+// 硬性單調約束（2026-12-23 使用者確認）：
+// 1. 同型號小容量一定要比大容量便宜（依目錄 storages 順序）。
+// 2. 同產品線舊型號一定要比新型號便宜（只比同容量）。
+// 全部候選價算完後才執行；違反時只下修較小／較舊的一邊，
+// 至少差 100，迭代到全部合規為止。回傳修正清單供 proposal 揭露。
+function enforceMonotonic(products, overrides) {
+  const corrections = []
+  const priceOf = (id, storage) => overrides[id]?.[storage]
+  const lowerTo = (product, storage, cap, reason) => {
+    const current = priceOf(product.id, storage)
+    if (!Number.isFinite(current) || current <= cap) return false
+    const next = Math.max(100, cap)
+    if (next >= current) return false
+    overrides[product.id][storage] = next
+    corrections.push({ id: product.id, storage, from: current, to: next, reason })
+    return true
+  }
+
+  for (let pass = 0; pass < 50; pass += 1) {
+    let changed = false
+
+    // 容量順序：由大到小掃，小容量必須 < 大容量
+    for (const p of products) {
+      const storages = p.storages.filter(s => Number.isFinite(priceOf(p.id, s)))
+      for (let i = storages.length - 2; i >= 0; i -= 1) {
+        const bigger = priceOf(p.id, storages[i + 1])
+        if (lowerTo(p, storages[i], bigger - 100, 'capacity_order')) changed = true
+      }
+    }
+
+    // 世代順序：同產品線，舊款同容量（或同級距）必須 < 新款
+    const lines = new Map()
+    for (const p of products) {
+      const line = productLine(p.id, p.category)
+      if (!lines.has(line)) lines.set(line, [])
+      lines.get(line).push(p)
+    }
+    for (const group of lines.values()) {
+      const sorted = [...group].sort((a, b) => b.launchDate.localeCompare(a.launchDate))
+      for (let i = 1; i < sorted.length; i += 1) {
+        const newer = sorted[i - 1]
+        const older = sorted[i]
+        for (const storage of older.storages) {
+          if (!Number.isFinite(priceOf(older.id, storage))) continue
+          // 世代比較只比同容量；新款沒有這個容量就不硬配，
+          // 避免拿舊款大容量去比新款小容量而誤壓價格。
+          if (!newer.storages.includes(storage)) continue
+          const newerPrice = priceOf(newer.id, storage)
+          if (!Number.isFinite(newerPrice)) continue
+          if (lowerTo(older, storage, newerPrice - 100, 'generation_order')) changed = true
+        }
+      }
+    }
+
+    if (!changed) break
+  }
+  return corrections
+}
+
 function main() {
   const allProducts = loadProductCatalog()
   const nowCtx = buildTodayContext()
@@ -188,7 +247,7 @@ function main() {
   const existingOverrides = existingAdjustments.marketAvg || {}
   const realSignals = safeReadJson(realSignalsPath, { products: {} }).products || {}
   const nextOverrides = structuredClone(existingOverrides)
-  const changes = []
+  const oldValues = new Map()
 
   for (const p of products) {
     const launchDate = parseIsoDate(p.launchDate)
@@ -237,15 +296,28 @@ function main() {
       candidate = Math.min(candidate, p.newProductPriceCeiling?.[storage] ?? Infinity,
         p.referencePriceCeiling?.[storage] ?? Infinity)
 
-      const delta = candidate - oldValue
       if (!nextOverrides[p.id]) nextOverrides[p.id] = {}
       nextOverrides[p.id][storage] = candidate
+      oldValues.set(`${p.id}|${storage}`, oldValue)
+    }
+  }
+
+  // 硬性單調約束在全部候選價（含訊號混合）算完後執行，
+  // 變化清單以約束後的最終價與舊價比較。
+  const monotonicCorrections = enforceMonotonic(products, nextOverrides)
+  const changes = []
+  for (const p of products) {
+    for (const storage of p.storages) {
+      const oldValue = oldValues.get(`${p.id}|${storage}`)
+      const newValue = nextOverrides[p.id]?.[storage]
+      if (!Number.isFinite(oldValue) || !Number.isFinite(newValue)) continue
+      const delta = newValue - oldValue
       if (delta !== 0) {
         changes.push({
           id: p.id,
           storage,
           oldValue,
-          newValue: candidate,
+          newValue,
           pct: Number(((delta / oldValue) * 100).toFixed(2)),
         })
       }
@@ -268,12 +340,15 @@ function main() {
     fs.mkdirSync(changelogDir, { recursive: true })
     fs.writeFileSync(
       path.join(changelogDir, `${nowCtx.monthKey}${onlyProduct ? `-${onlyProduct}` : ''}.proposal.json`),
-      `${JSON.stringify({ status: 'pending_review', basis: 'model_estimate_not_market_evidence', generatedAt: nowCtx.isoDate, changes, proposed: output }, null, 2)}\n`,
+      `${JSON.stringify({ status: 'pending_review', basis: 'model_estimate_not_market_evidence', generatedAt: nowCtx.isoDate, monotonicCorrections, changes, proposed: output }, null, 2)}\n`,
       'utf8',
     )
   }
 
-  console.log(`[monthly-price-update] REVIEW ONLY month=${nowCtx.monthKey} proposed=${changes.length} dryRun=${dryRun}; live prices unchanged`)
+  console.log(`[monthly-price-update] REVIEW ONLY month=${nowCtx.monthKey} proposed=${changes.length} monotonicCorrections=${monotonicCorrections.length} dryRun=${dryRun}; live prices unchanged`)
+  for (const item of monotonicCorrections) {
+    console.log(`  [monotonic:${item.reason}] ${item.id} ${item.storage}: ${item.from} -> ${item.to}`)
+  }
   for (const item of changes.slice(0, 25)) {
     const sign = item.pct > 0 ? '+' : ''
     console.log(`- ${item.id} ${item.storage}: ${item.oldValue} -> ${item.newValue} (${sign}${item.pct}%)`)
