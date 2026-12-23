@@ -11,6 +11,12 @@ const dryRun = process.argv.includes('--dry-run')
 const forceRun = process.argv.includes('--force')
 const onlyProduct = process.argv.find(arg => arg.startsWith('--only='))?.slice('--only='.length)
 
+// 下表與 getAgeSlope 皆為「每月」漂移率（原始設計每月跑一次）。
+// 2026-12-23 起實際流程改為每週一試算，套用前一律以
+// monthlyToWeeklyRate 換算成週率，避免月率每週套一次、
+// 冷門模型下跌被放大約 4.3 倍。換算採複利等值：
+// 週率 = (1 + 月率) ^ (7 / 30.4375) - 1（30.4375 = 365.25/12 平均月天數），
+// 連續套 4.348 週約等於原月率。
 const categoryDrift = {
   iPhone: { min: -0.018, max: -0.005 },
   MacBook: { min: -0.014, max: -0.004 },
@@ -27,6 +33,10 @@ function safeReadJson(filePath, fallback) {
   } catch {
     return fallback
   }
+}
+
+function monthlyToWeeklyRate(monthlyRate) {
+  return Math.pow(1 + monthlyRate, 7 / 30.4375) - 1
 }
 
 function clamp(value, min, max) {
@@ -150,9 +160,16 @@ function buildTodayContext() {
   const utcYear = now.getUTCFullYear()
   const utcMonth = `${now.getUTCMonth() + 1}`.padStart(2, '0')
   const utcDate = `${now.getUTCDate()}`.padStart(2, '0')
+  // ISO 週次（週一為一週之始），供每週試算的 hash 種子與重跑 guard 使用。
+  const isoDay = new Date(Date.UTC(utcYear, now.getUTCMonth(), now.getUTCDate()))
+  const dayNum = isoDay.getUTCDay() || 7
+  isoDay.setUTCDate(isoDay.getUTCDate() + 4 - dayNum)
+  const isoYear = isoDay.getUTCFullYear()
+  const isoWeek = Math.ceil((((isoDay - Date.UTC(isoYear, 0, 1)) / 86400000) + 1) / 7)
   return {
     now,
     monthKey: `${utcYear}-${utcMonth}`,
+    weekKey: `${isoYear}-W${String(isoWeek).padStart(2, '0')}`,
     isoDate: `${utcYear}-${utcMonth}-${utcDate}`,
     monthIndex: utcYear * 12 + now.getUTCMonth(),
   }
@@ -280,8 +297,10 @@ function main() {
   }
 
   const existingAdjustments = safeReadJson(adjustmentsPath, { meta: {}, marketAvg: {} })
-  if (!dryRun && !forceRun && existingAdjustments.meta?.month === nowCtx.monthKey) {
-    console.log(`[monthly-price-update] month=${nowCtx.monthKey} already updated; use --force to run again.`)
+  // 每週試算：同一週已套用過才擋重跑（原為同月 guard）。
+  // proposal 未經使用者確認套用前 meta.week 不會更新，同週可重跑試算。
+  if (!dryRun && !forceRun && existingAdjustments.meta?.week === nowCtx.weekKey) {
+    console.log(`[monthly-price-update] week=${nowCtx.weekKey} already updated; use --force to run again.`)
     return
   }
   const existingOverrides = existingAdjustments.marketAvg || {}
@@ -295,8 +314,9 @@ function main() {
     const ageMonths = Math.max(0, monthsSince(launchDate, nowCtx.now))
     const categoryRange = categoryDrift[p.category] || categoryDrift['其他']
     const ageRange = getAgeSlope(ageMonths)
-    const slopeMin = (categoryRange.min + ageRange.min) / 2
-    const slopeMax = (categoryRange.max + ageRange.max) / 2
+    // 品類與機齡區間先平均（月率），再換算成週率套用。
+    const slopeMin = monthlyToWeeklyRate((categoryRange.min + ageRange.min) / 2)
+    const slopeMax = monthlyToWeeklyRate((categoryRange.max + ageRange.max) / 2)
     const previous = previousGeneration(p, activeProducts)
     const replaced = hasNewerGeneration(p, activeProducts)
 
@@ -307,23 +327,29 @@ function main() {
       }
       const oldValue = existingOverrides[p.id]?.[storage] ?? baseMarket
       const launchPrice = p.launchPrice[storage] ?? oldValue
-      const storageSeed = hashCode(`${p.id}:${storage}:${nowCtx.monthKey}`)
+      // hash 種子改用週次：每週在區間內取不同漂移率，
+      // 不再同月固定同一個月率連續套四次。
+      const storageSeed = hashCode(`${p.id}:${storage}:${nowCtx.weekKey}`)
       const localDrift = slopeMin + ((storageSeed % 97) / 96) * (slopeMax - slopeMin)
-      let pct = clamp(localDrift, -0.025, 0.005)
+      // clamp 上下限同步由月率 -2.5%~+0.5% 換算為週率（約 -0.58%~+0.11%）。
+      let pct = clamp(localDrift, monthlyToWeeklyRate(-0.025), monthlyToWeeklyRate(0.005))
 
       let candidate = roundToHundred(oldValue * (1 + pct))
       const floor = roundToHundred(Math.max(500, launchPrice * getFloorRatio(p.category, ageMonths)))
       const ceiling = roundToHundred(launchPrice * 1.08)
       candidate = clamp(candidate, floor, ceiling)
 
-      // 新一代已存在時，舊款逐月朝「目前前一代」的價帶靠攏。
+      // 新一代已存在時，舊款逐週朝「目前前一代」的價帶靠攏
+      // （原每月靠攏 gap 的 8%，2026-12-23 改週節奏：
+      // 1 - (1 - 0.08) ^ (7 / 30.4375) ≈ 每週 1.9%）。
       // 只會下修；若人工調價或成交資料已低於目標，不會被公式拉回去。
       if (replaced && previous) {
         const priorStorage = matchingStorage(p, previous, storage)
         const target = existingOverrides[previous.id]?.[priorStorage] ?? previous.marketAvg[priorStorage]
         if (target && candidate > target) {
           const gap = candidate - target
-          const transitionStep = Math.max(100, roundToHundred(gap * 0.08))
+          const weeklyGapRate = 1 - Math.pow(1 - 0.08, 7 / 30.4375)
+          const transitionStep = Math.max(100, roundToHundred(gap * weeklyGapRate))
           candidate = Math.max(target, candidate - transitionStep)
         }
       }
@@ -385,6 +411,7 @@ function main() {
       ...existingAdjustments.meta,
       lastUpdated: nowCtx.isoDate,
       month: nowCtx.monthKey,
+      week: nowCtx.weekKey,
       totalProducts: products.length,
       changedItems: changes.length,
       note: 'Auto-updated by scripts/monthly-price-update.mjs',
@@ -401,7 +428,7 @@ function main() {
     )
   }
 
-  console.log(`[monthly-price-update] REVIEW ONLY month=${nowCtx.monthKey} proposed=${changes.length} monotonicCorrections=${monotonicCorrections.length} dryRun=${dryRun}; live prices unchanged`)
+  console.log(`[monthly-price-update] REVIEW ONLY week=${nowCtx.weekKey} month=${nowCtx.monthKey} proposed=${changes.length} monotonicCorrections=${monotonicCorrections.length} dryRun=${dryRun}; live prices unchanged`)
   for (const item of monotonicCorrections) {
     console.log(`  [monotonic:${item.reason}] ${item.id} ${item.storage}: ${item.from} -> ${item.to}`)
   }
