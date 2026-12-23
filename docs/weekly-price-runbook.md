@@ -1,5 +1,20 @@
 # 每週價格更新 Runbook（Codex 專用，勿讀其他檔案）
 
+## 責任分工（固定，不要跨界）
+| 誰 | 負責 |
+|---|---|
+| Muse | 每日社團收集、訊號彙整；週一推最新 signals 到 master；把 prepare 摘要整理給使用者確認；演算法與邏輯維護；部署後查正式站驗證 |
+| ChatGPT/Codex（Mac 本機） | git pull、跑 prepare/apply 兩個指令、build、部署正式站、回報短摘要 |
+| 使用者 | 每週一次確認價格；在 Codex 送 `check crosswalk kllandagents` 觸發 |
+
+Codex 不收集社團資料、不改算法、不解讀價格；Muse 不在本機部署（缺 .env.local）。
+
+## 使用者每週固定提示詞（貼同一句即可）
+> check crosswalk kllandagents，照 docs/weekly-price-runbook.md 做，不要讀其他檔案。
+
+## 省 token 原則
+只讀本檔；不探索 repo、不讀程式碼；輸出原樣貼回不加工；失敗只回錯誤最後 10 行；不重跑超過 1 次。
+
 目標：每週一更新正式站價格。Codex 只跑兩個指令、貼回短輸出，不需理解算法。
 
 ## 分工（固定）
