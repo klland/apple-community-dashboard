@@ -1061,9 +1061,11 @@ export default function QueryPage() {
                     )}
                     {depreciationTrend.length ? <div className="h-48">
                       <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={depreciationTrend} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                          <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} />
+                        <LineChart data={depreciationTrend} margin={{ top: 6, right: showReportedTrend ? 8 : 12, bottom: 0, left: 0 }}>
+                          <CartesianGrid syncWithTicks={!showReportedTrend} strokeDasharray="3 3" stroke="#f0f0f0" />
+                          <XAxis dataKey="label" interval={showReportedTrend ? undefined : 0}
+                            tick={{ fontSize: showReportedTrend ? 11 : 9, fill: '#6e6e73' }}
+                            axisLine={false} tickLine={false} />
                           <YAxis tick={{ fontSize: 11, fill: '#6e6e73' }} axisLine={false} tickLine={false} tickFormatter={v => `$${Math.round(v / 1000)}k`} width={42} />
                           <Tooltip formatter={v => [formatMoney(v), showReportedTrend ? '成交中位數' : '折舊試算']} contentStyle={{ borderRadius: 12, border: '1px solid rgba(0,0,0,0.08)', fontSize: 12 }} />
                           <Line type="monotone" dataKey="price" stroke="#ff3b30" strokeWidth={2.5} dot={{ r: 3, fill: '#ff3b30' }} activeDot={{ r: 5 }} />
