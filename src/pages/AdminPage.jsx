@@ -107,11 +107,11 @@ function getProductCategory(model) {
   return APPLE_PRODUCTS.find(product => product.name === model)?.category || '未分類'
 }
 
-function Card({ children, className = '' }) {
+function Card({ as: Element = 'section', children, className = '', ...props }) {
   return (
-    <section className={`rounded-lg border border-[#e5e5ea] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${className}`}>
+    <Element {...props} className={`rounded-lg border border-[#e5e5ea] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${className}`}>
       {children}
-    </section>
+    </Element>
   )
 }
 
@@ -140,7 +140,7 @@ function EmptyState({ title, description }) {
   )
 }
 
-function KpiCard({ title, value, sub, tone = 'neutral', icon: Icon }) {
+function KpiCard({ title, value, sub, tone = 'neutral', icon: Icon, onClick }) {
   const toneClass = {
     neutral: 'text-[#1d1d1f] bg-[#f5f5f7]',
     blue: 'text-[#0071e3] bg-[#eef6ff]',
@@ -149,20 +149,24 @@ function KpiCard({ title, value, sub, tone = 'neutral', icon: Icon }) {
     orange: 'text-[#b86e00] bg-[#fff7e6]',
   }[tone]
 
+  const action = onClick ? { as: 'button', type: 'button', onClick } : {}
+
   return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-[#6e6e73]">{title}</p>
-          <p className="mt-2 text-2xl font-semibold leading-none text-[#1d1d1f]">{value}</p>
-        </div>
+    <Card {...action} className={onClick
+      ? 'p-4 text-left transition hover:border-[#0071e3] focus-visible:outline-2 focus-visible:outline-[#0071e3]'
+      : 'p-4'}>
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block text-xs font-medium text-[#6e6e73]">{title}</span>
+          <span className="mt-2 block text-2xl font-semibold leading-none text-[#1d1d1f]">{value}</span>
+        </span>
         {Icon && (
           <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${toneClass}`}>
             <Icon size={16} aria-hidden="true" />
           </span>
         )}
-      </div>
-      {sub && <p className="mt-3 text-xs leading-5 text-[#86868b]">{sub}</p>}
+      </span>
+      {sub && <span className={`mt-3 block text-xs leading-5 ${onClick ? 'font-medium text-[#0065bc]' : 'text-[#86868b]'}`}>{sub}</span>}
     </Card>
   )
 }
@@ -238,6 +242,7 @@ export default function AdminPage() {
   const [chartRange, setChartRange] = useState('90')
   const [reports, setReports] = useState([])
   const [reportsLoading, setReportsLoading] = useState(false)
+  const [reportsError, setReportsError] = useState('')
   const [popularSearches, setPopularSearches] = useState([])
   const [popularSearchesLoading, setPopularSearchesLoading] = useState(false)
   const [searchAnalytics, setSearchAnalytics] = useState(null)
@@ -255,9 +260,14 @@ export default function AdminPage() {
 
   async function fetchReports() {
     setReportsLoading(true)
-    const r = await getReports().catch(() => [])
-    setReports(r)
-    setReportsLoading(false)
+    setReportsError('')
+    try {
+      setReports(await getReports())
+    } catch {
+      setReportsError('回報讀取失敗，請按「重新整理」再試一次。')
+    } finally {
+      setReportsLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -651,6 +661,7 @@ export default function AdminPage() {
               key={item.id}
               type="button"
               onClick={() => setActiveWorkspace(item.id)}
+              aria-pressed={activeWorkspace === item.id}
               className={`h-9 shrink-0 rounded-md px-4 text-xs font-semibold transition ${
                 activeWorkspace === item.id
                   ? 'bg-[#1d1d1f] text-white'
@@ -675,8 +686,78 @@ export default function AdminPage() {
               <KpiCard title="總資料筆數" value={stats.total.toLocaleString('zh-TW')} sub="含刊登與待審回報" icon={Database} tone="blue" />
               <KpiCard title="近 7 天" value={stats.week.toLocaleString('zh-TW')} sub="近期活躍度" icon={Activity} tone="green" />
               <KpiCard title="熱門互動" value={searchInsights.totalEvents.toLocaleString('zh-TW')} sub="近 30 天匿名去重事件" icon={Search} tone="blue" />
-              <KpiCard title="待處理回報" value={stats.pendingReports.toLocaleString('zh-TW')} sub="使用者問題回報" icon={ShieldCheck} tone={stats.pendingReports ? 'red' : 'green'} />
+              <KpiCard title="待處理回報"
+                value={reportsLoading || (reportsError && !reports.length) ? '—' : stats.pendingReports.toLocaleString('zh-TW')}
+                sub="查看使用者問題回報 →" icon={ShieldCheck} tone={stats.pendingReports ? 'red' : 'green'}
+                onClick={() => setActiveWorkspace('operations')} />
             </section>
+
+            {activeWorkspace === 'operations' && (
+              <Card>
+                <SectionHeader
+                  icon={AlertTriangle}
+                  title="用戶錯誤回報"
+                  subtitle={reportsLoading || (reportsError && !reports.length)
+                    ? undefined : `${stats.pendingReports} 筆未處理・共 ${reports.length} 筆`}
+                  action={
+                    <button
+                      type="button"
+                      onClick={fetchReports}
+                      disabled={reportsLoading}
+                      className="inline-flex h-8 items-center gap-2 rounded-md border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                    >
+                      <RefreshCw size={13} aria-hidden="true" />
+                      重新整理
+                    </button>
+                  }
+                />
+                {reportsError && <p role="alert" className="px-4 py-3 text-xs text-red-600">{reportsError}</p>}
+                {reportsLoading ? (
+                  <div role="status" className="py-10 text-center text-xs text-[#86868b]">載入回報中</div>
+                ) : reports.length === 0 ? (
+                  !reportsError && <EmptyState title="目前沒有回報" description="使用者送出的價格或產品問題會出現在這裡。" />
+                ) : (
+                  <div className="divide-y divide-[#f2f2f7]">
+                    {[...reports].sort((a, b) => Number(Boolean(a.resolved)) - Number(Boolean(b.resolved))).map(report => (
+                      <article key={report.id} className="grid grid-cols-1 gap-3 px-4 py-3 md:grid-cols-[140px_minmax(0,1fr)_180px] md:items-start">
+                        <div className="flex items-center gap-2">
+                          {report.resolved ? <CheckCircle2 size={15} className="text-[#248a3d]" aria-hidden="true" /> : <XCircle size={15} className="text-[#ff9500]" aria-hidden="true" />}
+                          <Pill tone={report.resolved ? 'green' : 'orange'}>{report.resolved ? '已處理' : '待處理'}</Pill>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-[#1d1d1f]">{report.issue_type || '未分類問題'}</span>
+                            {report.product && <span className="text-xs text-[#6e6e73]">{report.product}</span>}
+                          </div>
+                          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-xs leading-5 text-[#424245]">{report.description || '使用者未填寫補充說明。'}</p>
+                          <p className="mt-1 text-[11px] text-[#86868b]">{formatDateTime(report.created_at)}</p>
+                        </div>
+                        <div className="flex items-center gap-2 md:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => toggleResolved(report.id, report.resolved)}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                            aria-label={report.resolved ? '標記為未處理' : '標記為已處理'}
+                          >
+                            <CheckCircle2 size={14} aria-hidden="true" />
+                            {report.resolved ? '重開' : '處理'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeReport(report.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#d70015] hover:bg-[#fff1f0]"
+                            aria-label="刪除回報"
+                            title="刪除回報"
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
 
             {(activeWorkspace === 'overview' || activeWorkspace === 'demand') && (
               <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">
@@ -1149,69 +1230,6 @@ export default function AdminPage() {
                 </table>
               </div>
             </Card>
-
-            <Card>
-              <SectionHeader
-                icon={AlertTriangle}
-                title="用戶錯誤回報"
-                subtitle={`${reports.filter(r => !r.resolved).length} 筆未處理・共 ${reports.length} 筆`}
-                action={
-                  <button
-                    type="button"
-                    onClick={fetchReports}
-                    className="inline-flex h-8 items-center gap-2 rounded-md border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                  >
-                    <RefreshCw size={13} aria-hidden="true" />
-                    重新整理
-                  </button>
-                }
-              />
-              {reportsLoading ? (
-                <div role="status" className="py-10 text-center text-xs text-[#86868b]">載入回報中</div>
-              ) : reports.length === 0 ? (
-                <EmptyState title="目前沒有回報" description="使用者送出的價格或產品問題會出現在這裡。" />
-              ) : (
-                <div className="divide-y divide-[#f2f2f7]">
-                  {reports.map(report => (
-                    <article key={report.id} className="grid grid-cols-1 gap-3 px-4 py-3 md:grid-cols-[140px_minmax(0,1fr)_180px] md:items-start">
-                      <div className="flex items-center gap-2">
-                        {report.resolved ? <CheckCircle2 size={15} className="text-[#248a3d]" aria-hidden="true" /> : <XCircle size={15} className="text-[#ff9500]" aria-hidden="true" />}
-                        <Pill tone={report.resolved ? 'green' : 'orange'}>{report.resolved ? '已處理' : '待處理'}</Pill>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-[#1d1d1f]">{report.issue_type || '未分類問題'}</span>
-                          {report.product && <span className="text-xs text-[#6e6e73]">{report.product}</span>}
-                        </div>
-                        <p className="mt-1 text-xs leading-5 text-[#424245]">{report.description || '使用者未填寫補充說明。'}</p>
-                        <p className="mt-1 text-[11px] text-[#86868b]">{formatDateTime(report.created_at)}</p>
-                      </div>
-                      <div className="flex items-center gap-2 md:justify-end">
-                        <button
-                          type="button"
-                          onClick={() => toggleResolved(report.id, report.resolved)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                          aria-label={report.resolved ? '標記為未處理' : '標記為已處理'}
-                        >
-                          <CheckCircle2 size={14} aria-hidden="true" />
-                          {report.resolved ? '重開' : '處理'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeReport(report.id)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#d70015] hover:bg-[#fff1f0]"
-                          aria-label="刪除回報"
-                          title="刪除回報"
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </Card>
-
               </>
             )}
 
