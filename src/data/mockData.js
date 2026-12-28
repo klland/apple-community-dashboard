@@ -1833,9 +1833,12 @@ for (const product of APPLE_PRODUCTS) {
   })
 }
 
-const marketAdjustmentCheckedAt = new Date(marketAdjustments?.meta?.referenceReview?.checkedAt)
-const hasCurrentMarketAdjustment = Number.isNaN(marketAdjustmentCheckedAt.getTime()) ||
-  marketAdjustmentCheckedAt.getTime() <= Date.now()
+// A reviewed snapshot becomes active only after its effective date and its review.
+const marketAdjustmentDates = [
+  Date.parse(marketAdjustments?.meta?.referenceReview?.checkedAt),
+  Date.parse(marketAdjustments?.meta?.lastUpdated + 'T00:00:00+08:00'),
+].filter(Number.isFinite)
+const hasCurrentMarketAdjustment = marketAdjustmentDates.every(at => at <= Date.now())
 const marketAvgOverrides = hasCurrentMarketAdjustment ? (marketAdjustments?.marketAvg || {}) : {}
 for (const product of APPLE_PRODUCTS) {
   const override = marketAvgOverrides[product.id]
