@@ -1783,7 +1783,16 @@ const PRODUCT_CATALOG = [
     marketAvg: { '標準版': 1800 },
     tradeInPrice: null,
   },
+  {"id": "iphone-13-mini", "name": "iPhone 13 mini", "category": "iPhone", "storages": ["128G", "256G", "512G"], "colors": ["午夜色", "星光色", "藍色", "粉紅色", "紅色"], "launchDate": "2021-09-24", "launchPrice": {"128G": 22900, "256G": 26400, "512G": 33400}, "basePrice": {"128G": 22900, "256G": 26400, "512G": 33400}, "marketAvg": {"128G": 6200, "256G": 7100, "512G": 8200}, "tradeInPrice": null, "sourceUrl": "https://support.apple.com/zh-tw/111873"},
+  {"id": "ipad-pro-m2-11", "name": "iPad Pro 11吋 M2", "category": "iPad", "storages": ["128G", "256G", "512G", "1T", "2T"], "colors": ["銀色", "太空灰"], "launchDate": "2022-12-05", "launchPrice": {"128G": 27900, "256G": 31400, "512G": 38400, "1T": 52400, "2T": 66400}, "basePrice": {"128G": 27900, "256G": 31400, "512G": 38400, "1T": 52400, "2T": 66400}, "marketAvg": {"128G": 13400, "256G": 21300, "512G": 27100, "1T": 36600, "2T": 46000}, "tradeInPrice": null, "sourceUrl": "https://www.apple.com/tw/newsroom/2022/10/apple-introduces-next-generation-ipad-pro-supercharged-by-the-m2-chip/"},
+  {"id": "ipad-pro-m2-12", "name": "iPad Pro 12.9吋 M2", "category": "iPad", "storages": ["128G", "256G", "512G", "1T", "2T"], "colors": ["銀色", "太空灰"], "launchDate": "2022-12-05", "launchPrice": {"128G": 37900, "256G": 41400, "512G": 48400, "1T": 62400, "2T": 76400}, "basePrice": {"128G": 37900, "256G": 41400, "512G": 48400, "1T": 62400, "2T": 76400}, "marketAvg": {"128G": 17900, "256G": 24400, "512G": 27700, "1T": 37200, "2T": 45800}, "tradeInPrice": null, "sourceUrl": "https://www.apple.com/tw/newsroom/2022/10/apple-introduces-next-generation-ipad-pro-supercharged-by-the-m2-chip/"},
 ]
+
+// The December 28 review approved these older models for the public catalog.
+const catalogExpansionAt = Date.parse('2026-12-28T00:00:00+08:00')
+const catalogExpansionIds = new Set(["apple-watch-s7", "apple-watch-se-1", "imac-m1", "ipad-pro-m1-11", "ipad-pro-m1-12", "ipad-pro-m2-11", "ipad-pro-m2-12", "iphone-13", "iphone-13-mini", "iphone-13-pro", "iphone-13-pro-max", "mac-mini-m1", "macbook-air-m1", "macbook-pro-13-m1", "macbook-pro-14-m1-max", "macbook-pro-16-m1-max", "macbook-pro-m1-14", "macbook-pro-m1-16"])
+
+const newCatalogIds = new Set(['iphone-13-mini', 'ipad-pro-m2-11', 'ipad-pro-m2-12'])
 
 const PRODUCT_MAX_AGE_YEARS = 5
 const productCutoffDate = new Date()
@@ -1792,7 +1801,9 @@ productCutoffDate.setFullYear(productCutoffDate.getFullYear() - PRODUCT_MAX_AGE_
 export const APPLE_PRODUCTS = PRODUCT_CATALOG.filter(product => {
   if (!product.launchDate) return false
   const launch = new Date(`${product.launchDate}T00:00:00+08:00`)
-  return launch >= productCutoffDate && launch <= new Date()
+  const expansionActive = Date.now() >= catalogExpansionAt && catalogExpansionIds.has(product.id)
+  return (launch >= productCutoffDate || expansionActive) && launch <= new Date()
+    && (Date.now() >= catalogExpansionAt || !newCatalogIds.has(product.id))
 })
 
 const currentOfficialPriceOverrides = {
